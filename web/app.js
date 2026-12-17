@@ -1,478 +1,606 @@
-"use strict";
+import { readSheet } from "./xlsx.js";
+import { checkFile, plan } from "./plan.js";
+import { Queue } from "./queue.js";
 
 const $ = (id) => document.getElementById(id);
-const paths = {
-  book: "M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14",
-  flask: "M9 3h6M10 3v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8",
-  send: "M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3",
-  refresh: "M3 5v6h6M3 11a9 9 0 1 1 2 7",
-  down: "M12 3v12M7 10l5 5 5-5M4 16v4h16v-4",
-  upload: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4",
-  sheet: "M5 3h10l5 5v13H5ZM14 3v6h6M8 12h9M8 16h9M11 12v6",
-  file: "M5 3h10l5 5v13H5ZM14 3v6h6M9 13h7M9 17h5",
-  image: "M3 3h18v18H3ZM3 17l5-5 4 4 5-6 4 5M8 7h.1v.1H8Z",
-  plus: "M5 12h14M12 5v14",
-  x: "m6 6 12 12M6 18 18 6",
-  settings: "M3 7h9m4 0h5M3 17h4m4 0h10M12 5h4v4h-4ZM7 15h4v4H7Z",
-  chevron: "m6 9 6 6 6-6",
-  arrow: "M4 12h16m-6-6 6 6-6 6",
-  clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
-  shield: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 12l2 2 4-5",
-};
-function icon(name) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (const [k, v] of Object.entries({
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": 1.8,
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round",
-    "aria-hidden": true,
-  }))
-    svg.setAttribute(k, v);
-  const path = document.createElementNS(svg.namespaceURI, "path");
-  path.setAttribute("d", paths[name]);
-  svg.append(path);
-  return svg;
-}
-document.querySelectorAll("[data-icon]").forEach((el) => el.append(icon(el.dataset.icon)));
-function el(tag, cls, text) {
+const LOCAL = "http://127.0.0.1:8765";
+const session = sessionStorage.senderSession || crypto.randomUUID();
+sessionStorage.senderSession = session;
+const simulation = new Queue();
+const files = new Map();
+let page = "self",
+  mode = "test",
+  own,
+  source,
+  example = false,
+  parsed,
+  preview = [],
+  sequence = 0;
+let link = { state: "offline" },
+  watch,
+  watchVersion = 0;
+let pending,
+  run,
+  tracking = 0,
+  refresh;
+
+function element(tag, cls, text) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
   if (text != null) node.textContent = text;
   return node;
 }
-function alertText(message = "", target = "alert") {
-  $(target).textContent = message;
-  $(target).hidden = !message;
+function icon(id) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  use.setAttribute("href", "#" + id);
+  svg.append(use);
+  return svg;
 }
-async function post(path, data) {
-  const response = await fetch("/" + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error);
-  return result;
+function notice(text = "", id = "alert") {
+  $(id).hidden = !text;
+  $(id).textContent = text;
 }
-function encoded(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(",")[1]);
-    reader.onerror = () => reject(Error("Could not read " + file.name));
-    reader.readAsDataURL(file);
-  });
+const ready = () => link.state === "ready";
+const activeMode = () => (page === "self" ? "self" : mode);
+async function local(path, body = {}) {
+  let response;
+  try {
+    response = await fetch(LOCAL + "/" + path, {
+      method: "POST",
+      targetAddressSpace: "loopback",
+      headers: { "Content-Type": "application/json", "X-Sender-Session": session },
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(path === "preview" ? 45000 : 12000),
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw Error(
+      "This tab couldn’t reach the desktop helper. Check that it is running and that your browser allows local network access.",
+    );
+  }
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "The helper could not complete that request.");
+  return data;
 }
 
-let mode = "test",
-  sheet,
-  example = false,
-  batch,
-  version = 0,
-  timer,
-  poll;
-let previewRequest = Promise.resolve();
-let tracking = 0;
-const files = new Map();
-let urls = [];
-const size = (file) =>
-  file.size < 1000 ? file.size + " B" : Math.ceil(file.size / 1000).toLocaleString() + " KB";
-function imageFile(file) {
-  return /\.(jpe?g|png)$/i.test(file.name);
+function connectionUI() {
+  const { state, phone, qr, error } = link;
+  const busy = ["opening", "scan", "sync"].includes(state);
+  $("account").classList.toggle("linked", ready());
+  $("state").textContent = ready() ? "+" + phone : busy ? "Linking…" : "Not linked";
+  $("recipient").textContent = ready() ? "+" + phone : "You";
+  $("ownGo").replaceChildren(
+    icon(ready() ? "send" : "qr"),
+    ready() ? "Review message" : "Link WhatsApp",
+  );
+  $("ownHint").textContent = ready()
+    ? "Only your own linked number will receive this message."
+    : "Scan a QR code, then review before sending.";
+  $("review").textContent =
+    mode === "test" ? "Review simulation" : ready() ? "Review batch" : "Link WhatsApp";
+  const [title, help] = {
+    opening: [
+      "Opening WhatsApp Web",
+      "Keep the desktop helper open while WhatsApp generates a QR code.",
+    ],
+    scan: [
+      "Scan to link",
+      "Open WhatsApp on your phone. Under Settings or the three-dot menu, choose Linked devices, then Link a device.",
+    ],
+    sync: ["Syncing your account", "Keep this window open while WhatsApp connects."],
+    ready: [
+      "WhatsApp linked",
+      "Connected to +" + phone + ". Check that this is your own number before sending.",
+    ],
+    error: ["Couldn’t link WhatsApp", error],
+    offline: [
+      "Start the desktop helper",
+      error || "WhatsApp Web needs a running browser on your computer.",
+    ],
+  }[state];
+  $("linkTitle").textContent = title;
+  $("linkHelp").textContent = help;
+  $("setup").hidden = state !== "offline";
+  $("qrCode").hidden = !qr;
+  if (qr && $("qrCode").getAttribute("src") !== qr) $("qrCode").src = qr;
+  if (!qr) $("qrCode").removeAttribute("src");
+  $("linkAction").hidden = busy;
+  $("linkAction").textContent = ready() ? "Continue" : "Try again";
+  $("unlink").hidden = !ready() && !busy;
+  $("unlink").textContent = ready() ? "Disconnect this device" : "Cancel linking";
 }
-function objectURL(file) {
-  const url = URL.createObjectURL(file);
-  urls.push(url);
-  return url;
-}
-async function view(file) {
-  $("fileTitle").textContent = file.name;
-  $("fileBody").replaceChildren();
-  if (imageFile(file)) {
-    const img = el("img");
-    img.src = objectURL(file);
-    img.alt = file.name;
-    $("fileBody").append(img);
-  } else if (/\.txt$/i.test(file.name)) {
-    $("fileBody").append(el("pre", "", await file.slice(0, 10000).text()));
-    if (file.size > 10000) $("fileBody").append(el("p", "", "Showing the first 10 KB."));
-  } else {
-    $("fileBody").append(
-      el("p", "", size(file) + ". Review the original document on your computer before sending."),
-    );
+async function connect(start = false) {
+  clearTimeout(watch);
+  const version = ++watchVersion;
+  if (start) {
+    link = { state: "opening" };
+    connectionUI();
   }
-  $("viewer").showModal();
-}
-function renderFiles() {
-  urls.forEach((url) => URL.revokeObjectURL(url));
-  urls = [];
-  $("sheetName").textContent = sheet?.name || "Choose an Excel file";
-  $("sheetInfo").textContent = !sheet
-    ? "Drop an .xlsx file here"
-    : (example ? "Example workbook" : size(sheet)) + " · Replace";
-  $("fileCount").textContent = files.size ? files.size + " added" : "Optional";
-  $("fileList").replaceChildren();
-  const prev = $("defaultFile").value;
-  $("defaultFile").replaceChildren(new Option("No attachment", ""));
-  for (const [name, file] of files) {
-    $("defaultFile").add(new Option(name, name));
-    const row = el("div", "file"),
-      open = el("button"),
-      remove = el("button", "icon");
-    const thumb = el(imageFile(file) ? "img" : "span", "square");
-    if (imageFile(file)) {
-      thumb.src = objectURL(file);
-      thumb.alt = "";
-    } else thumb.append(icon("file"));
-    const label = el("span", "file-text", name);
-    label.append(el("small", "", size(file)));
-    open.append(thumb, label);
-    open.onclick = () => view(file);
-    remove.append(icon("x"));
-    remove.setAttribute("aria-label", "Remove " + name);
-    remove.onclick = () => {
-      files.delete(name);
-      renderFiles();
-      update();
-    };
-    row.append(open, remove);
-    $("fileList").append(row);
-  }
-  if (files.has(prev)) $("defaultFile").value = prev;
-}
-function renderRows(rows) {
-  const fragment = document.createDocumentFragment();
-  for (const r of rows) {
-    const tr = el("tr", r.status.toLowerCase());
-    const first = el("td"),
-      second = el("td"),
-      last = el("td");
-    const person = el("div", "person"),
-      label = el("div");
-    const initials = r.name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase();
-    label.append(
-      el("strong", "", r.name || "Row " + r.row),
-      el("small", "", r.phone ? "+" + r.phone : "No phone"),
-    );
-    person.append(el("span", "avatar", initials || "#"), label);
-    first.append(person);
-    first.title = "Excel row " + r.row;
-    const text = el("div", "text", r.status === "Skipped" ? r.reason : r.message);
-    text.dir = "auto";
-    second.append(text);
-    if (r.status === "Failed") second.append(el("strong", "", r.reason));
-    if (r.attachment && r.status !== "Skipped") {
-      const file = files.get(r.attachment);
-      const tag = el(file ? "button" : "span", "tag");
-      tag.append(icon(file && imageFile(file) ? "image" : "file"), el("span", "", r.attachment));
-      if (file) tag.onclick = () => view(file);
-      second.append(tag);
+  try {
+    const next = await local(start ? "link" : "connection");
+    if (watchVersion !== version) return;
+    link = next;
+    sessionStorage.linking = "yes";
+    if (["opening", "sync", "scan", "ready"].includes(link.state)) {
+      watch = setTimeout(() => connect(), ready() ? 12000 : 1300);
     }
-    last.append(el("span", "pill", r.status));
-    tr.append(first, second, last);
-    fragment.append(tr);
+  } catch (e) {
+    if (watchVersion !== version) return;
+    link = { state: "offline", error: e.message };
+    sessionStorage.removeItem("linking");
   }
-  $("rows").replaceChildren(fragment);
+  connectionUI();
 }
-function modeDisplay() {
-  const test = mode === "test";
-  $("test").setAttribute("aria-pressed", test);
-  $("live").setAttribute("aria-pressed", !test);
-  $("example").hidden = !test;
-  $("subtitle").textContent = test
-    ? "Test your messages locally. Nothing will be sent to WhatsApp."
-    : "Live messages go to real recipients through the WhatsApp Cloud API.";
-  $("privacy").textContent = test
-    ? "Your workbook and attachments stay on this computer during a test."
-    : "Only send to contacts who opted in. A 10-second interval cannot prevent account restrictions.";
+function openLink() {
+  if (!$("linkDialog").open) $("linkDialog").showModal();
+  if (["offline", "error"].includes(link.state)) connect(true);
+  else connectionUI();
 }
-function display(data) {
-  const sameRows =
-    batch && batch.id === data?.id && batch.rows.every((r, i) => r.status === data.rows[i].status);
-  batch = data;
-  const rows = data?.rows || [];
-  const total = rows.filter((r) => r.status !== "Skipped").length;
-  const done = rows.filter((r) => ["Simulated", "Accepted"].includes(r.status)).length;
-  const running = data?.state === "Running",
-    locked = data && data.state !== "Preview";
-  document.querySelector(".sources").hidden = Boolean(locked && !sheet);
-  if (data) $("preview").hidden = true;
-  for (const id of ["test", "live", "example", "inputs"]) $(id).disabled = Boolean(locked);
-  $("list").hidden = !data;
-  $("empty").hidden = !!data;
-  $("review").hidden = Boolean(locked);
-  $("review").disabled = !total;
-  $("stop").hidden = !running;
-  $("stop").disabled = !!data?.stopping;
-  $("report").hidden = $("reset").hidden = !locked || running;
-  $("progress").hidden = !locked;
-  $("meter").max = total || 1;
-  $("meter").value = done;
-  $("queueTitle").textContent = !locked
-    ? "Message preview"
-    : (mode === "test" ? "Test" : "Live batch") + " " + data.state.toLowerCase();
-  $("summary").textContent = !data
-    ? ""
-    : (locked
-        ? done + " of " + total + (mode === "test" ? " simulated" : " accepted")
-        : total + " ready") + (rows.length > total ? " · " + (rows.length - total) + " skipped" : "");
-  $("pace").textContent =
-    running && data.wait > 0 ? "Next in " + Math.ceil(data.wait) + "s" : "10 seconds apart";
-  $("timing").textContent = locked
-    ? running
-      ? "Keep the server running"
-      : mode === "test"
-        ? "No messages sent"
-        : "Check delivery in Meta"
-    : "Between message requests";
-  if (!sameRows) renderRows(rows);
-  if (data?.state === "Failed")
-    alertText("Batch stopped. " + rows.find((r) => r.status === "Failed").reason);
-}
-function clearInputs() {
-  sheet = undefined;
-  example = false;
-  files.clear();
-  $("message").value = $("defaultFile").value = "";
-  $("defaults").open = false;
-}
-function invalidate() {
-  version++;
-  clearTimeout(timer);
-  display(null);
-  alertText();
-  $("preview").hidden = true;
-  $("empty").textContent = "Choose a workbook to preview the messages.";
-}
-async function update() {
-  invalidate();
-  if (!sheet) return;
-  const current = version;
-  $("empty").textContent = "Checking your workbook…";
+$("account").onclick = openLink;
+$("linkAction").onclick = () => (ready() ? $("linkDialog").close() : connect(true));
+$("unlink").onclick = async () => {
+  ++watchVersion;
+  clearTimeout(watch);
+  $("unlink").disabled = true;
   try {
-    if (!/\.xlsx$/i.test(sheet.name) || sheet.size > 5e6)
-      throw Error("Choose an .xlsx workbook up to 5 MB.");
-    if (files.size > 50 || [...files.values()].reduce((n, f) => n + f.size, 0) > 25e6)
-      throw Error("Choose up to 50 files totaling 25 MB or less.");
-    const payload = {
-      mode,
-      defaultMessage: $("message").value,
-      defaultFile: $("defaultFile").value,
-      sheet: await encoded(sheet),
-      files: await Promise.all(
-        [...files.values()].map(async (f) => ({ name: f.name, data: await encoded(f) })),
-      ),
-    };
-    if (current !== version) return;
-    // Process previews in order so a slow upload cannot replace a newer preview.
-    previewRequest = previewRequest
-      .catch(() => {})
-      .then(() => {
-        if (current === version) return post("preview", payload);
-      });
-    const data = await previewRequest;
-    if (current === version && data) display(data);
-  } catch (err) {
-    if (current !== version) return;
-    alertText(err.message);
-    $("empty").textContent = "Check your inputs to continue.";
-    $("preview").hidden = false;
+    await local("unlink");
+    sessionStorage.removeItem("linking");
+    link = { state: "offline" };
+    connectionUI();
+    $("linkDialog").close();
+  } catch (e) {
+    $("linkHelp").textContent = e.message;
+    connect();
+  } finally {
+    $("unlink").disabled = false;
   }
-}
-async function loadExample() {
-  invalidate();
-  const current = version;
-  try {
-    const [excel, ...media] = await Promise.all(
-      ["contacts.xlsx", "poster.png", "schedule.txt"].map(async (name) => {
-        const response = await fetch("/" + name);
-        if (!response.ok) throw Error("Could not load example files.");
-        return new File([await response.blob()], name);
-      }),
-    );
-    if (current !== version) return;
-    clearInputs();
-    example = true;
-    sheet = excel;
-    for (const f of media) files.set(f.name, f);
-    renderFiles();
-    update();
-  } catch (err) {
-    alertText(err.message);
-  }
-}
-function selectMode(next) {
-  if (next === mode) return;
-  mode = next;
-  if (example) clearInputs();
-  modeDisplay();
-  renderFiles();
-  if (mode === "test" && !sheet) loadExample();
-  else update();
-}
-function selectFiles(list, isSheet) {
-  if (!list.length || $("inputs").disabled) return;
-  if (isSheet) {
-    if (list.length !== 1) return alertText("Choose one workbook.");
-    if (example) clearInputs();
-    sheet = list[0];
-    example = false;
-  } else {
-    for (const file of list) files.set(file.name.normalize("NFC"), file);
-  }
-  renderFiles();
-  update();
-}
-for (const [btn, input] of [
-  ["sheetBtn", "sheet"],
-  ["fileBtn", "files"],
-]) {
-  $(btn).onclick = () => $(input).click();
-  $(input).onchange = (e) => {
-    selectFiles(e.target.files, input === "sheet");
-    e.target.value = "";
-  };
-  $(btn).ondragover = (e) => {
-    e.preventDefault();
-    $(btn).classList.add("over");
-  };
-  $(btn).ondragleave = () => $(btn).classList.remove("over");
-  $(btn).ondrop = (e) => {
-    e.preventDefault();
-    $(btn).classList.remove("over");
-    selectFiles(e.dataTransfer.files, input === "sheet");
-  };
-}
-$("test").onclick = () => selectMode("test");
-$("live").onclick = () => selectMode("live");
-$("preview").onclick = update;
-$("example").onclick = loadExample;
-$("message").oninput = () => {
-  invalidate();
-  timer = setTimeout(update, 450);
 };
-$("defaultFile").onchange = update;
-$("guideBtn").onclick = () => $("guide").showModal();
+$("guideButton").onclick = () => $("guide").showModal();
 document
   .querySelectorAll("[data-close]")
   .forEach((btn) => (btn.onclick = () => btn.closest("dialog").close()));
-$("verify").onclose = () => {
-  $("token").value = "";
-  $("code").value = "";
+
+function setPage(next) {
+  page = next;
+  $("compose").hidden = page !== "self";
+  $("excel").hidden = page !== "batch";
+  for (const id of ["self", "batch"]) $(id).setAttribute("aria-pressed", page === id);
+  notice();
+  if (page === "batch" && !source && !run) loadExample();
+  else if (page === "batch" && !run) update();
+}
+$("self").onclick = () => setPage("self");
+$("batch").onclick = () => setPage("batch");
+function chooseMode(next) {
+  mode = next;
+  for (const id of ["test", "live"]) $(id).setAttribute("aria-pressed", mode === id);
+  connectionUI();
+  update();
+}
+$("test").onclick = () => chooseMode("test");
+$("live").onclick = () => chooseMode("live");
+
+async function describe(file) {
+  const name = file.name.normalize("NFC");
+  const mime = checkFile(name, file.size, new Uint8Array(await file.slice(0, 8).arrayBuffer()));
+  if (file.size > 25000000) throw Error("Keep attachments under 25 MB.");
+  return { name, mime, file };
+}
+function encode({ file, name }) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name, data: reader.result.split(",")[1] });
+    reader.onerror = () => reject(Error("Could not read " + name + ". Select it again."));
+    reader.readAsDataURL(file);
+  });
+}
+let viewed, bubbleUrl;
+async function view(entry) {
+  const { name, file, mime } = entry;
+  $("fileTitle").textContent = name;
+  $("fileBody").replaceChildren();
+  if (mime.startsWith("image/")) {
+    const img = element("img");
+    viewed = URL.createObjectURL(file);
+    img.src = viewed;
+    img.alt = name;
+    $("fileBody").append(img);
+  } else if (mime === "text/plain") {
+    $("fileBody").append(element("pre", "", await file.slice(0, 10000).text()));
+  } else
+    $("fileBody").append(
+      element("p", "", Math.ceil(file.size / 1000) + " KB. Check the original before you send."),
+    );
+  $("viewer").showModal();
+}
+$("viewer").onclose = () => {
+  if (viewed) URL.revokeObjectURL(viewed);
 };
-$("review").onclick = () => {
-  const live = mode === "live";
-  const ready = batch.rows.filter((r) => r.status === "Ready");
-  $("confirm").reset();
-  alertText("", "confirmError");
-  $("verifyTitle").textContent = live ? "Verify live batch" : "Verify test batch";
-  const recipients = new Set(ready.map((r) => r.phone)).size;
-  const summary =
-    ready.length +
-    " message" +
-    (ready.length === 1 ? "" : "s") +
-    " to " +
-    recipients +
-    " recipient" +
-    (recipients === 1 ? "" : "s");
-  $("description").textContent = live
-    ? "Send " + summary + " through Meta. Messaging charges may apply."
-    : "Simulate " + summary + " on this computer. No requests will go to WhatsApp.";
-  $("creds").hidden = !live;
-  $("phoneId").required = $("token").required = live;
-  $("attestation").textContent = live
-    ? "I verified the recipients, opt-ins, messages, approved templates and attachments. I authorize this batch."
-    : "I reviewed these messages and want to run a local test.";
-  $("windowCheck").hidden = !(live && ready.some((r) => r.kind !== "template"));
-  $("reply").required = !$("windowCheck").hidden;
-  $("digits").textContent = batch.code;
-  $("start").textContent = live ? "Send live" : "Start test";
-  $("verify").showModal();
-};
-async function track(id, cancel = false) {
-  const current = ++tracking;
-  clearTimeout(poll);
+function fileRow(entry, remove) {
+  const div = element("div", "file"),
+    open = element("button"),
+    del = element("button", "remove");
+  open.append(icon("paper"), element("span", "", entry.name));
+  open.onclick = () => view(entry);
+  del.append(icon("cross"));
+  del.setAttribute("aria-label", "Remove " + entry.name);
+  del.onclick = remove;
+  div.append(open, del);
+  return div;
+}
+function compose() {
+  const text = $("ownText").value;
+  $("length").textContent = text.length + " / " + (own ? 1024 : 4096);
+  $("bubbleText").textContent = text.trim() || (!own ? "Your message will appear here." : "");
+  $("previewTime").textContent = new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  $("ownFiles").replaceChildren();
+  $("attachSelf").hidden = !!own;
+  $("bubbleFile").hidden = $("bubblePic").hidden = true;
+  if (bubbleUrl) URL.revokeObjectURL(bubbleUrl);
+  if (own) {
+    $("ownFiles").append(
+      fileRow(own, () => {
+        own = null;
+        compose();
+      }),
+    );
+    if (own.mime.startsWith("image/")) {
+      bubbleUrl = URL.createObjectURL(own.file);
+      $("bubblePic").src = bubbleUrl;
+      $("bubblePic").hidden = false;
+    } else {
+      $("bubbleFile").textContent = own.name;
+      $("bubbleFile").hidden = false;
+    }
+  }
+  $("ownGo").disabled = !text.trim() && !own;
+}
+$("ownText").oninput = compose;
+$("attachSelf").onclick = () => $("ownFile").click();
+$("ownFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
   try {
-    const state = await post(cancel ? "stop" : "status", { id });
-    if (current !== tracking) return;
-    mode = state.mode;
-    modeDisplay();
-    alertText();
-    display(state);
-    if (state.state === "Running") poll = setTimeout(() => track(id), 700);
+    own = await describe(file);
+    notice();
+    compose();
   } catch (err) {
-    if (current !== tracking) return;
-    alertText("Could not retrieve batch status. Check the server before retrying. " + err.message);
-    $("reset").hidden = false;
+    notice(err.message);
+  }
+};
+function drawFiles() {
+  $("sheetName").textContent = source?.name || "Choose an Excel file";
+  $("fileList").replaceChildren();
+  const prev = $("defaultFile").value;
+  $("defaultFile").replaceChildren(new Option("None", ""));
+  for (const [name, file] of files) {
+    $("defaultFile").add(new Option(name, name));
+    $("fileList").append(
+      fileRow(file, () => {
+        files.delete(name);
+        drawFiles();
+        update();
+      }),
+    );
+  }
+  if (!files.size) $("fileList").append(element("small", "", "No files added"));
+  if (files.has(prev)) $("defaultFile").value = prev;
+}
+function drawRows(rows) {
+  const frag = document.createDocumentFragment();
+  for (const r of rows) {
+    const tr = element("tr", r.status);
+    const who = element("td"),
+      content = element("td");
+    who.append(
+      element("b", "", r.name || "Row " + r.row),
+      element("small", "", r.phone ? "+" + r.phone : ""),
+    );
+    const body = element("div", "body", r.status === "Skipped" ? r.reason : r.message);
+    body.dir = "auto";
+    content.append(body);
+    if (r.status === "Failed") content.append(element("small", "", r.reason));
+    if (r.attachment) {
+      const entry = files.get(r.attachment);
+      const tag = element(entry ? "button" : "span", "tag");
+      tag.append(icon("paper"), element("span", "", r.attachment));
+      if (entry) tag.onclick = () => view(entry);
+      content.append(tag);
+    }
+    tr.append(who, content, element("td", "", r.status));
+    frag.append(tr);
+  }
+  $("rows").replaceChildren(frag);
+  const skipped = rows.filter((r) => r.status === "Skipped").length;
+  $("summary").textContent =
+    rows.length - skipped + (run ? " total" : " ready") + (skipped ? ", " + skipped + " skipped" : "");
+}
+function settings() {
+  if (page === "self")
+    return { mode: "self", message: $("ownText").value, defaultFile: own?.name || "" };
+  return { mode, records: parsed, message: $("message").value, defaultFile: $("defaultFile").value };
+}
+function update() {
+  if (page !== "batch" || run) return;
+  preview = [];
+  notice();
+  try {
+    if (parsed) preview = plan(settings(), files);
+  } catch (e) {
+    notice(e.message);
+  }
+  drawRows(preview);
+  $("review").disabled = !preview.some((r) => r.status === "Ready");
+}
+async function upload(workbook, media, exampleSheet = false) {
+  const current = ++sequence;
+  $("review").disabled = true;
+  notice();
+  try {
+    const next = workbook && (exampleSheet || example) ? new Map() : new Map(files);
+    for (const file of media) {
+      const entry = await describe(file);
+      next.set(entry.name, entry);
+    }
+    if (next.size > 50 || [...next.values()].reduce((n, x) => n + x.file.size, 0) > 25000000)
+      throw Error("Select up to 50 files and 25 MB combined.");
+    const rows = workbook ? await readSheet(workbook) : parsed;
+    if (current !== sequence) return;
+    if (workbook) {
+      source = workbook;
+      parsed = rows;
+      example = exampleSheet;
+      $("message").value = $("defaultFile").value = "";
+    }
+    files.clear();
+    for (const [key, x] of next) files.set(key, x);
+    drawFiles();
+    update();
+  } catch (e) {
+    if (current !== sequence) return;
+    if (workbook) {
+      source = workbook;
+      parsed = null;
+      drawFiles();
+      drawRows([]);
+    }
+    notice(e.message);
+  }
+}
+async function loadExample() {
+  const current = ++sequence;
+  try {
+    const [book, ...media] = await Promise.all(
+      ["contacts.xlsx", "poster.png", "schedule.txt"].map(async (name) => {
+        const response = await fetch("/" + name);
+        if (!response.ok) throw Error("Could not load the example.");
+        return new File([await response.blob()], name);
+      }),
+    );
+    if (sequence !== current || run) return;
+    mode = "test";
+    $("test").setAttribute("aria-pressed", "true");
+    $("live").setAttribute("aria-pressed", "false");
+    connectionUI();
+    await upload(book, media, true);
+  } catch (e) {
+    notice(e.message);
+  }
+}
+$("example").onclick = loadExample;
+for (const [button, input] of [
+  ["sheetBtn", "sheet"],
+  ["fileBtn", "files"],
+]) {
+  const select = (list) => {
+    if (!list.length || run) return;
+    if (input === "sheet") upload(list[0], []);
+    else upload(null, [...list]);
+  };
+  $(button).onclick = () => $(input).click();
+  $(input).onchange = (e) => {
+    select(e.target.files);
+    e.target.value = "";
+  };
+  $(button).ondragover = (e) => e.preventDefault();
+  $(button).ondrop = (e) => {
+    e.preventDefault();
+    select(e.dataTransfer.files);
+  };
+}
+$("message").oninput = update;
+$("defaultFile").onchange = update;
+
+function lock(value) {
+  for (const id of [
+    "ownControls",
+    "inputs",
+    "self",
+    "batch",
+    "live",
+    "test",
+    "account",
+    "ownGo",
+    "review",
+  ])
+    $(id).disabled = value;
+}
+async function review() {
+  if (activeMode() !== "test" && !ready()) return openLink();
+  notice();
+  lock(true);
+  try {
+    const data = settings();
+    if (data.mode === "test") pending = simulation.preview(data, files);
+    else {
+      const selected =
+        page === "self"
+          ? own
+            ? [own]
+            : []
+          : [...files.values()].filter((f) => preview.some((r) => r.attachment === f.name));
+      pending = await local("preview", { ...data, files: await Promise.all(selected.map(encode)) });
+    }
+    const test = pending.mode === "test";
+    const rows = pending.rows.filter((r) => r.status === "Ready");
+    if (!rows.length) throw Error("No messages are ready.");
+    $("confirm").reset();
+    notice("", "confirmError");
+    $("verifyTitle").textContent = test
+      ? "Verify simulation"
+      : page === "self"
+        ? "Send to yourself?"
+        : "Verify live batch";
+    $("description").textContent = test
+      ? "No messages will be sent."
+      : rows.length +
+        " message" +
+        (rows.length === 1 ? "" : "s") +
+        " from +" +
+        link.phone +
+        ". Check the destination before sending.";
+    $("recap").textContent = rows
+      .map((r) => "+" + r.phone + "\n" + [r.message, r.attachment].filter(Boolean).join("\n"))
+      .join("\n\n");
+    $("attestation").textContent = test
+      ? "I reviewed the messages and want to run this simulation."
+      : page === "self"
+        ? "I checked my own number and message."
+        : "I verified the recipients, their permission and all attachments.";
+    $("digits").textContent = pending.code;
+    $("start").textContent = test
+      ? "Start simulation"
+      : page === "self"
+        ? "Send to myself"
+        : "Send batch";
+    $("verify").showModal();
+  } catch (e) {
+    notice(e.message);
+  } finally {
+    lock(false);
+  }
+}
+$("review").onclick = $("ownGo").onclick = review;
+function showRun(data) {
+  const changed = !run || run.rows.some((r, i) => r.status !== data.rows[i]?.status);
+  run = data;
+  lock(true);
+  $("result").hidden = false;
+  document.querySelector(".sendActions").hidden = $("batchActions").hidden = true;
+  const running = data.state === "Running",
+    test = data.mode === "test";
+  const count = data.rows.filter((r) => ["Sent", "Simulated"].includes(r.status)).length;
+  const total = data.rows.filter((r) => r.status !== "Skipped").length;
+  $("stop").hidden = !running;
+  $("stop").disabled = !!data.stopping;
+  $("report").hidden = $("again").hidden = running;
+  $("runTitle").textContent =
+    (test ? "Simulation" : page === "self" ? "Message" : "Batch") + " " + data.state.toLowerCase();
+  $("runDetail").textContent =
+    data.state === "Failed"
+      ? data.rows.find((r) => r.status === "Failed").reason
+      : count +
+        " of " +
+        total +
+        (test ? " simulated" : " sent") +
+        (running && data.wait > 0 && count < total
+          ? ". Next in " + Math.ceil(data.wait / 1000) + "s."
+          : test
+            ? ". No WhatsApp messages sent."
+            : ". Check WhatsApp for delivery.");
+  if (page === "batch" && changed) drawRows(data.rows);
+  if (data.state === "Failed") notice($("runDetail").textContent);
+}
+async function track(id, test, cancel = false) {
+  const active = ++tracking;
+  clearTimeout(refresh);
+  try {
+    const data = test ? simulation.status(id, cancel) : await local(cancel ? "stop" : "status", { id });
+    if (active !== tracking) return;
+    showRun(data);
+    if (data.state === "Running") refresh = setTimeout(() => track(id, test), 800);
+  } catch {
+    if (active !== tracking) return;
+    notice("Lost the batch status. Check your WhatsApp chat before retrying.");
+    $("result").hidden = $("again").hidden = false;
+    $("report").hidden = $("stop").hidden = true;
+    $("runTitle").textContent = "Status unavailable";
   }
 }
 $("confirm").onsubmit = async (e) => {
   e.preventDefault();
   $("start").disabled = true;
-  const id = batch.id;
+  const { id, mode: kind } = pending;
   try {
-    const result = await post("confirm", {
-      id,
-      mode,
-      verified: $("verified").checked,
-      window: $("reply").checked,
-      code: $("code").value,
-      phoneId: $("phoneId").value.trim(),
-      token: $("token").value.trim(),
-    });
+    const request = { id, mode: kind, verified: $("verified").checked, code: $("code").value };
+    const test = kind === "test";
+    const result = test ? simulation.confirm(request) : await local("confirm", request);
+    if (!test) sessionStorage.liveBatch = JSON.stringify({ id, kind });
     $("verify").close();
-    sessionStorage.setItem("activeBatch", id);
-    display(result);
-    track(id);
-  } catch (err) {
-    alertText(err.message, "confirmError");
-    $("preview").hidden = false;
+    showRun(result);
+    track(id, test);
+  } catch (e) {
+    notice(e.message, "confirmError");
   } finally {
     $("start").disabled = false;
   }
 };
-$("stop").onclick = () => {
-  $("stop").disabled = true;
-  track(batch.id, true);
-};
-$("reset").onclick = () => {
-  tracking++;
-  sessionStorage.removeItem("activeBatch");
-  clearTimeout(poll);
-  clearInputs();
-  mode = "test";
-  modeDisplay();
-  renderFiles();
-  invalidate();
+$("stop").onclick = () => track(run.id, run.mode === "test", true);
+$("again").onclick = () => {
+  ++tracking;
+  clearTimeout(refresh);
+  sessionStorage.removeItem("liveBatch");
+  run = null;
+  pending = null;
+  lock(false);
+  $("result").hidden = true;
+  $("batchActions").hidden = document.querySelector(".sendActions").hidden = false;
+  notice();
+  compose();
+  update();
+  if (page === "batch" && !parsed) loadExample();
 };
 $("report").onclick = () => {
-  const report = {
-    mode,
-    state: batch.state,
-    rows: batch.rows.map(({ row, phone, status, started, messageId, reason }) => ({
+  const data = {
+    mode: run.mode,
+    state: run.state,
+    rows: run.rows.map(({ row, phone, started, messageId, status, reason }) => ({
       row,
       phone,
-      status,
       started,
       messageId,
+      status,
       reason,
     })),
   };
-  const link = el("a");
-  link.href = objectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
-  link.download = "whatsapp-" + mode + "-" + Date.now() + ".json";
-  link.click();
+  const a = element("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  a.download = "whatsapp-" + Date.now() + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
-const active = sessionStorage.getItem("activeBatch");
-if (active) {
-  $("inputs").disabled = true;
-  track(active);
-} else loadExample();
+compose();
+connectionUI();
+if (sessionStorage.linking) connect();
+if (sessionStorage.liveBatch) {
+  const { id, kind } = JSON.parse(sessionStorage.liveBatch);
+  lock(true);
+  if (kind === "live") {
+    page = "batch";
+    $("batch").setAttribute("aria-pressed", true);
+    $("self").setAttribute("aria-pressed", false);
+    $("excel").hidden = false;
+    $("compose").hidden = true;
+    mode = "live";
+    $("live").setAttribute("aria-pressed", true);
+    $("test").setAttribute("aria-pressed", false);
+  }
+  track(id, false);
+}

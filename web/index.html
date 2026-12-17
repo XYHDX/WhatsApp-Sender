@@ -5,217 +5,302 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>WhatsApp Sender</title>
     <link rel="icon" href="/mark.svg" />
+    <link rel="preload" href="/dm.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/style.css" />
-    <script src="/app.js" defer></script>
+    <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <header>
-      <div class="wrap bar">
-        <div class="brand"><img src="/mark.svg" width="37" height="37" alt="" />WhatsApp Sender</div>
-        <div class="spacer"></div>
-        <span class="local"><i></i>Local session</span>
-        <button class="plain" id="guideBtn"><span data-icon="book"></span>Quick guide</button>
+    <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="user" viewBox="0 0 24 24">
+        <circle cx="12" cy="7.5" r="5" />
+        <path d="M2 22v-2a10 6 0 0 1 20 0v2Z" />
+      </symbol>
+      <symbol id="table" viewBox="0 0 24 24">
+        <path
+          fill-rule="evenodd"
+          d="M2 4q0-2 2-2h16q2 0 2 2v16q0 2-2 2H4q-2 0-2-2ZM5 9v3h5V9Zm8 0v3h6V9Zm0 6v4h6v-4Zm-8 0v4h5v-4Z"
+        />
+      </symbol>
+      <symbol id="qr" viewBox="0 0 24 24">
+        <path
+          fill-rule="evenodd"
+          d="M1 1h9v9H1zm3 3v3h3V4Zm10-3h9v9h-9zm3 3v3h3V4ZM1 14h9v9H1zm3 3v3h3v-3zm10-3h3v3h-3zm6 0h3v6h-3zm-3 3h3v6h-3zm-4 3h2v3h-2zm8 1h2v2h-2z"
+        />
+      </symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M10 2h4v8h8v4h-8v8h-4v-8H2v-4h8Z" /></symbol>
+      <symbol id="paper" viewBox="0 0 24 24"><path d="M4 2h9v8h7v12H4zM15 2v6h5z" /></symbol>
+      <symbol id="send" viewBox="0 0 24 24"><path d="M2 2l21 10L2 22l2-8 11-2-11-2Z" /></symbol>
+      <symbol id="cross" viewBox="0 0 24 24">
+        <path d="M3 6 6 3l6 6 6-6 3 3-6 6 6 6-3 3-6-6-6 6-3-3 6-6Z" />
+      </symbol>
+    </svg>
+    <header class="bar frame">
+      <div class="brand"><img src="/mark.svg" alt="" />WhatsApp Sender</div>
+      <nav aria-label="Message type">
+        <button id="self" aria-pressed="true">
+          <svg><use href="#user" /></svg>To myself
+        </button>
+        <button id="batch" aria-pressed="false">
+          <svg><use href="#table" /></svg>Excel batch
+        </button>
+      </nav>
+      <div class="tools">
+        <button id="guideButton">Help</button>
+        <button id="account"><i></i><span id="state">Not linked</span></button>
       </div>
     </header>
-    <main class="wrap">
-      <div class="heading">
-        <div>
-          <h1>Message batch</h1>
-          <p id="subtitle">Test your messages locally. Nothing will be sent to WhatsApp.</p>
-        </div>
-        <div class="modes" role="group" aria-label="Sending mode">
-          <button id="test" aria-pressed="true"><span data-icon="flask"></span>Test mode</button>
-          <button id="live" aria-pressed="false"><span data-icon="send"></span>Live mode</button>
-        </div>
-      </div>
-      <div id="alert" class="alert" role="alert" hidden></div>
-      <div class="workspace">
-        <section class="panel sources">
-          <div class="row">
-            <h2>Batch files</h2>
-            <button id="example" class="link"><span data-icon="refresh"></span>Load example</button>
-          </div>
-          <fieldset id="inputs">
-            <div class="label row">
-              <label for="sheet">Excel workbook</label
-              ><a href="/contacts.xlsx" download><span data-icon="down"></span>Template</a>
-            </div>
-            <input id="sheet" type="file" accept=".xlsx" hidden />
-            <button class="drop" id="sheetBtn">
-              <span class="square excel" data-icon="sheet"></span>
-              <span class="file-text"
-                ><strong id="sheetName">Choose an Excel file</strong>
-                <small id="sheetInfo">Drop an .xlsx file here</small></span
-              >
-              <span class="end" data-icon="upload"></span>
-            </button>
-            <div class="label row">
-              <label for="files">Attachments</label><span id="fileCount"></span>
-            </div>
-            <div id="fileList"></div>
+    <main class="frame">
+      <div id="alert" role="alert" hidden></div>
+      <div id="compose">
+        <section class="editor">
+          <h1>Message yourself</h1>
+          <p>Send a test to your own WhatsApp chat.</p>
+          <fieldset id="ownControls">
+            <div class="spread"><label for="ownText">Message</label><small id="length"></small></div>
+            <textarea id="ownText" rows="4" maxlength="4096" placeholder="Write a message…" dir="auto">
+Hello! This is my first test message.</textarea>
             <input
-              id="files"
-              type="file"
-              accept=".jpg,.jpeg,.png,.pdf,.txt,.docx,.xlsx,.pptx"
-              multiple
+              id="ownFile"
               hidden
+              type="file"
+              accept=".png,.jpg,.jpeg,.pdf,.txt,.docx,.xlsx,.pptx"
             />
-            <button class="add" id="fileBtn"><span data-icon="plus"></span>Add files or images</button>
-            <details id="defaults">
-              <summary>
-                <span data-icon="settings"></span>Defaults for blank cells<span
-                  class="end"
-                  data-icon="chevron"
-                ></span>
-              </summary>
-              <label for="message">Message or caption</label>
-              <textarea id="message" maxlength="4096" rows="3" placeholder="Hi {{name}}, …"></textarea>
-              <label for="defaultFile">Use when Attachment is blank</label>
-              <select id="defaultFile">
-                <option value="">No attachment</option>
-              </select>
-            </details>
+            <button id="attachSelf" class="fileButton">
+              <svg><use href="#plus" /></svg>Attach a file or photo
+            </button>
+            <div id="ownFiles"></div>
           </fieldset>
-          <button id="preview" class="secondary wide" hidden>Update preview</button>
+          <div class="sendActions">
+            <button class="primary" id="ownGo">
+              <svg><use href="#qr" /></svg>Link WhatsApp
+            </button>
+            <small id="ownHint">Scan a QR code, then review before sending.</small>
+          </div>
         </section>
-        <section class="panel queue">
-          <div class="queue-top">
-            <div class="row">
-              <h2 id="queueTitle">Message preview</h2>
-              <span id="summary" aria-live="polite"></span>
-            </div>
-            <div id="progress" hidden><progress id="meter" value="0" max="1"></progress></div>
+        <section class="art" aria-label="Message preview">
+          <div class="previewTitle"><span>Chat preview</span><span id="recipient">You</span></div>
+          <div class="bubble">
+            <img id="bubblePic" alt="Attachment preview" hidden />
+            <strong id="bubbleFile" hidden></strong>
+            <div id="bubbleText" dir="auto"></div>
+            <small id="previewTime"></small>
           </div>
-          <div id="empty" hidden>Choose a workbook to preview the messages.</div>
-          <div class="list" id="list">
-            <table>
-              <thead>
-                <tr>
-                  <th>Recipient</th>
-                  <th>Message</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="rows"></tbody>
-            </table>
-          </div>
-          <div class="action">
-            <div class="pace">
-              <span data-icon="clock"></span>
-              <div>
-                <strong id="pace">10 seconds apart</strong
-                ><small id="timing">Between message requests</small>
-              </div>
-            </div>
-            <div class="controls">
-              <button id="report" class="secondary" hidden><span data-icon="down"></span>Report</button>
-              <button id="stop" class="danger" hidden>Stop batch</button>
-              <button id="reset" class="primary" hidden>New batch</button>
-              <button id="review" class="primary" disabled>
-                Review &amp; verify<span data-icon="arrow"></span>
+          <svg viewBox="0 0 600 435" class="landscape" aria-hidden="true">
+            <defs>
+              <g id="tree">
+                <path fill="#115447" d="M-5 0h10L3-31C43-25 17-109 0-109s-43 84-3 78Z" />
+                <path fill="#278060" d="M0-109Q-46-10 0-32Z" />
+              </g>
+              <g id="roof">
+                <path fill="#fff5cb" d="M0 0v-30l23-17 24 17V0Z" />
+                <path fill="#f17747" d="M-6-28 23-51l29 23Z" />
+                <path fill="#124938" d="M16 0v-17h12V0Z" />
+              </g>
+              <path
+                id="cloud"
+                fill="#f9fff2"
+                d="M0 0c2-16 16-23 29-22 11-35 61-37 74 0 11-4 36 4 37 22Z"
+              />
+            </defs>
+            <circle fill="#ffc443" cx="464" cy="204" r="58" />
+            <use href="#cloud" transform="translate(-28 93) scale(1.18)" />
+            <use href="#cloud" transform="translate(418 241) scale(.72)" />
+            <use href="#cloud" transform="translate(556 86) scale(.78)" />
+            <use href="#cloud" transform="translate(88 260) scale(.65)" />
+            <path fill="#80cda0" d="M0 363Q80 189 222 283T450 302Q520 235 600 256V435H0Z" />
+            <path fill="#44a773" d="M0 254Q112 263 206 348Q303 412 462 300Q536 246 600 215V435H0Z" />
+            <path fill="#b6df61" d="M0 385Q99 297 298 326T600 286V435H0Z" />
+            <use href="#roof" transform="translate(351 346) scale(.8)" />
+            <use href="#roof" transform="translate(392 350) scale(.52)" />
+            <use href="#tree" transform="translate(432 361) scale(.83)" />
+            <use href="#tree" transform="translate(454 365) scale(.61)" />
+            <path
+              fill="#ffedab"
+              d="M370 345Q184 360 324 395T334 435H216Q284 412 249 396Q180 351 370 345Z"
+            />
+            <path fill="#19815b" d="M0 288Q132 304 254 435H0Z" />
+            <path fill="#0c624b" d="M308 435Q510 308 600 334V435Z" />
+            <use href="#tree" transform="translate(544 418) scale(1.55)" />
+            <use href="#tree" transform="translate(495 407) scale(1.06)" />
+            <use href="#tree" transform="translate(43 401) scale(1.62)" />
+            <use href="#tree" transform="translate(106 416) scale(1.16)" />
+            <path fill="#0a4338" d="M0 349Q124 373 209 435H0ZM387 435Q496 390 600 383V435Z" />
+            <g transform="translate(118 70) rotate(-5 143 95)">
+              <path fill="#fffff1" d="M0 54 281 4 162 135Z" />
+              <path fill="#eaaa20" d="m89 83 9 95L281 4Z" />
+              <path fill="#d25b2a" d="m98 178 30-65 153-109Z" />
+              <path fill="#ff8a48" d="M128 113 281 4 211 183Z" />
+              <path fill="#ffb55c" d="M128 113 281 4l-93 141Z" />
+            </g>
+          </svg>
+        </section>
+      </div>
+      <section id="excel" hidden>
+        <div class="spread title">
+          <h1>Excel batch</h1>
+          <a href="/contacts.xlsx" download>Download example sheet</a>
+        </div>
+        <div class="grid">
+          <fieldset id="inputs">
+            <label for="sheet">Workbook</label>
+            <input id="sheet" type="file" hidden accept=".xlsx" />
+            <button id="sheetBtn" class="well">
+              <svg><use href="#table" /></svg><span id="sheetName">Choose an Excel file</span
+              ><small>Replace</small>
+            </button>
+            <div class="spread">
+              <b>Attachments</b
+              ><button id="fileBtn" class="text">
+                <svg><use href="#plus" /></svg>Add files
               </button>
             </div>
-          </div>
-        </section>
+            <input
+              hidden
+              type="file"
+              multiple
+              id="files"
+              accept=".jpg,.jpeg,.png,.pdf,.txt,.docx,.xlsx,.pptx"
+            />
+            <div id="fileList"></div>
+            <details>
+              <summary>Defaults for blank cells</summary>
+              <label for="message">Message or caption</label
+              ><textarea
+                id="message"
+                dir="auto"
+                rows="3"
+                maxlength="4096"
+                placeholder="Hi {{name}}, …"
+              ></textarea>
+              <label for="defaultFile">Attachment</label
+              ><select id="defaultFile">
+                <option value="">None</option>
+              </select>
+            </details>
+            <button id="example" class="text">Reload example</button>
+          </fieldset>
+          <section class="queue">
+            <div class="spread">
+              <div class="toggle">
+                <button id="test" aria-pressed="true">Simulation</button
+                ><button id="live" aria-pressed="false">Live</button>
+              </div>
+              <span id="summary"></span>
+            </div>
+            <div class="list">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Recipient</th>
+                    <th>Message</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+            <div id="batchActions" class="spread">
+              <small>10 seconds between messages</small>
+              <button id="review" class="primary">Review simulation</button>
+            </div>
+          </section>
+        </div>
+      </section>
+      <div id="result" class="spread" hidden>
+        <div role="status"><strong id="runTitle"></strong><small id="runDetail"></small></div>
+        <div class="actions">
+          <button id="stop" class="stop">Stop batch</button>
+          <button id="report">Save report</button><button class="primary" id="again">Done</button>
+        </div>
       </div>
-      <p class="foot">
-        <span data-icon="shield"></span
-        ><span id="privacy">Your workbook and attachments stay on this computer during a test.</span>
-      </p>
     </main>
-    <dialog id="verify" aria-labelledby="verifyTitle">
+    <dialog id="linkDialog">
+      <button data-close class="close" aria-label="Close">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <h2 id="linkTitle">Link WhatsApp</h2>
+      <p id="linkHelp"></p>
+      <img id="qrCode" hidden alt="Scan this WhatsApp Web QR code with your phone" />
+      <div id="setup" hidden>
+        <p>
+          On your Mac, open <strong>WhatsApp Sender</strong> on the Desktop and double-click
+          <strong>Start.command</strong>. Keep Terminal open.
+        </p>
+        <p>
+          Return here and allow local network access, or use
+          <a href="http://127.0.0.1:8765/" target="_blank" rel="noreferrer">the local app</a>.
+        </p>
+        <a href="https://github.com/XYHDX/WhatsApp-Sender#readme" rel="noreferrer" target="_blank"
+          >Setup instructions</a
+        >
+      </div>
+      <small id="linkNote"
+        >Only scan a code on your own computer. Linking gives this unofficial helper access to your
+        account. WhatsApp may restrict automated use.</small
+      >
+      <button id="linkAction" class="primary"></button>
+      <button id="unlink" hidden>Disconnect this device</button>
+    </dialog>
+    <dialog id="verify">
       <form id="confirm" autocomplete="off">
-        <div class="row">
-          <h2 id="verifyTitle">Verify test batch</h2>
-          <button type="button" data-close aria-label="Close" class="icon" data-icon="x"></button>
-        </div>
+        <button type="button" data-close class="close" aria-label="Close">
+          <svg><use href="#cross" /></svg>
+        </button>
+        <h2 id="verifyTitle">Verify message</h2>
         <p id="description"></p>
-        <div id="creds" hidden>
-          <label for="phoneId">Meta Phone Number ID</label>
-          <input id="phoneId" inputmode="numeric" placeholder="ID from API Setup" />
-          <label for="token">Cloud API access token</label>
-          <input
-            id="token"
-            type="password"
-            autocomplete="new-password"
-            placeholder="Used for this batch only"
-          />
-        </div>
+        <div id="recap"></div>
         <label class="check"
           ><input id="verified" type="checkbox" required /><span id="attestation"></span
         ></label>
-        <label class="check" id="windowCheck" hidden
-          ><input type="checkbox" id="reply" />Every recipient of a free-form message contacted this
-          business within the last 24 hours. The window will still be open at send time.</label
-        >
-        <div class="code">
-          <label for="code">Type <strong id="digits"></strong> to confirm</label>
-          <input
-            id="code"
-            required
-            maxlength="6"
-            inputmode="numeric"
-            pattern="[0-9]{6}"
-            autocomplete="off"
-            placeholder="000000"
-          />
-        </div>
-        <p id="confirmError" class="alert" role="alert" hidden></p>
-        <div class="controls">
-          <button type="button" class="secondary" data-close>Cancel</button
-          ><button id="start" type="submit" class="primary">Start test</button>
-        </div>
+        <label for="code">Type <strong id="digits"></strong> to confirm</label>
+        <input
+          id="code"
+          required
+          maxlength="6"
+          inputmode="numeric"
+          pattern="[0-9]{6}"
+          placeholder="Six digits"
+          autocomplete="off"
+        />
+        <small id="confirmError" role="alert" hidden></small>
+        <button id="start" class="primary" type="submit">Send message</button>
       </form>
     </dialog>
-    <dialog id="guide" aria-labelledby="guideTitle">
-      <div class="row">
-        <h2 id="guideTitle">Quick guide</h2>
-        <button data-close aria-label="Close" class="icon" data-icon="x"></button>
-      </div>
-      <h3>Try a test</h3>
+    <dialog id="guide">
+      <button class="close" data-close aria-label="Close">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <h2>How to send</h2>
+      <h3>Test with your phone</h3>
       <p>
-        Choose Test mode and Load example. Review the three messages, click Review &amp; verify and type
-        the code shown. The test takes about 20 seconds. No WhatsApp login is needed.
+        Start the
+        <a href="https://github.com/XYHDX/WhatsApp-Sender#readme" target="_blank" rel="noreferrer"
+          >desktop helper</a
+        >. Click Link WhatsApp and scan with WhatsApp under Linked devices. Check the number, review the
+        message and type the code shown in the app. Never share your QR or a WhatsApp login code.
       </p>
-      <div class="links">
-        <a href="/contacts.xlsx" download>Example sheet</a><a href="/poster.png" download>Poster</a
-        ><a href="/schedule.txt" download>Schedule</a>
-      </div>
-      <h3>Prepare your sheet</h3>
+      <h3>Send from Excel</h3>
       <p>
-        Use the first worksheet. Include Phone with the country code and set Opt in to Yes only for
-        consenting contacts. No overrides Yes for the same number. Remove opt-outs before sending.
-      </p>
-      <p>
-        Use Message for text or a caption. Insert a column with double braces, such as {{name}}. Put a
-        filename in Attachment and add that file here. Defaults fill blank cells. Check each preview.
-      </p>
-      <h3>Send through Meta</h3>
-      <p>
-        In Live mode, select your files, review the preview and enter your Phone Number ID and access
-        token from
-        <a href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer"
-          >Meta for Developers</a
-        >. Never enter a WhatsApp login code here.
+        Try the simulation first. Use the first worksheet, with Phone including country code and Opt in
+        set to Yes. Put the text in Message and a filename in Attachment. Insert any column with double
+        braces, such as {{name}}. Select the matching files here.
       </p>
       <p>
-        Use free-form messages only within 24 hours of the last inbound message. To start a conversation,
-        leave Message blank and add Template and Language columns for an approved template. Use
-        Parameters for values separated by | in order.
+        Only send to people who agreed to receive these messages. Hidden rows and duplicates are skipped.
+        A No entry excludes that number. Stop cancels pending messages. Check WhatsApp before retrying
+        failures.
       </p>
+      <h3>Keep your session private</h3>
       <p>
-        Keep the server running. Stop batch cancels pending messages only. Spacing cannot guarantee
-        account protection. Follow the
-        <a href="https://business.whatsapp.com/policy" target="_blank" rel="noreferrer"
-          >WhatsApp Business Messaging Policy</a
-        >.
+        Keep the helper running. Click the linked number to disconnect, or remove the device from your
+        phone. WhatsApp can restrict unofficial automation even with a delay.
       </p>
     </dialog>
-    <dialog id="viewer" aria-labelledby="fileTitle">
-      <div class="row">
-        <h2 id="fileTitle">Attachment</h2>
-        <button data-close aria-label="Close" class="icon" data-icon="x"></button>
-      </div>
+    <dialog id="viewer">
+      <button class="close" data-close aria-label="Close">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <h2 id="fileTitle"></h2>
       <div id="fileBody"></div>
     </dialog>
   </body>

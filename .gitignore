@@ -10,6 +10,13 @@ __pycache__/
 *.xls
 *.csv
 *.json
+!package.json
+!package-lock.json
+!vercel.json
+node_modules/
+.wwebjs*/
+.vercel/
+dist/
 private/
 uploads/
 reports/
