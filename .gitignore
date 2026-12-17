@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+.env*
+*.log
+*.ndjson
+*.xlsx
+!examples/contacts.xlsx
+*.xls
+*.csv
+*.json
+private/
+uploads/
+reports/

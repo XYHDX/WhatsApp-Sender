@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>WhatsApp Sender</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img src="/mark.svg" width="37" height="37" alt="" />WhatsApp Sender</div>
+        <div class="spacer"></div>
+        <span class="local"><i></i>Local session</span>
+        <button class="plain" id="guideBtn"><span data-icon="book"></span>Quick guide</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="heading">
+        <div>
+          <h1>Message batch</h1>
+          <p id="subtitle">Test your messages locally. Nothing will be sent to WhatsApp.</p>
+        </div>
+        <div class="modes" role="group" aria-label="Sending mode">
+          <button id="test" aria-pressed="true"><span data-icon="flask"></span>Test mode</button>
+          <button id="live" aria-pressed="false"><span data-icon="send"></span>Live mode</button>
+        </div>
+      </div>
+      <div id="alert" class="alert" role="alert" hidden></div>
+      <div class="workspace">
+        <section class="panel sources">
+          <div class="row">
+            <h2>Batch files</h2>
+            <button id="example" class="link"><span data-icon="refresh"></span>Load example</button>
+          </div>
+          <fieldset id="inputs">
+            <div class="label row">
+              <label for="sheet">Excel workbook</label
+              ><a href="/contacts.xlsx" download><span data-icon="down"></span>Template</a>
+            </div>
+            <input id="sheet" type="file" accept=".xlsx" hidden />
+            <button class="drop" id="sheetBtn">
+              <span class="square excel" data-icon="sheet"></span>
+              <span class="file-text"
+                ><strong id="sheetName">Choose an Excel file</strong>
+                <small id="sheetInfo">Drop an .xlsx file here</small></span
+              >
+              <span class="end" data-icon="upload"></span>
+            </button>
+            <div class="label row">
+              <label for="files">Attachments</label><span id="fileCount"></span>
+            </div>
+            <div id="fileList"></div>
+            <input
+              id="files"
+              type="file"
+              accept=".jpg,.jpeg,.png,.pdf,.txt,.docx,.xlsx,.pptx"
+              multiple
+              hidden
+            />
+            <button class="add" id="fileBtn"><span data-icon="plus"></span>Add files or images</button>
+            <details id="defaults">
+              <summary>
+                <span data-icon="settings"></span>Defaults for blank cells<span
+                  class="end"
+                  data-icon="chevron"
+                ></span>
+              </summary>
+              <label for="message">Message or caption</label>
+              <textarea id="message" maxlength="4096" rows="3" placeholder="Hi {{name}}, …"></textarea>
+              <label for="defaultFile">Use when Attachment is blank</label>
+              <select id="defaultFile">
+                <option value="">No attachment</option>
+              </select>
+            </details>
+          </fieldset>
+          <button id="preview" class="secondary wide" hidden>Update preview</button>
+        </section>
+        <section class="panel queue">
+          <div class="queue-top">
+            <div class="row">
+              <h2 id="queueTitle">Message preview</h2>
+              <span id="summary" aria-live="polite"></span>
+            </div>
+            <div id="progress" hidden><progress id="meter" value="0" max="1"></progress></div>
+          </div>
+          <div id="empty" hidden>Choose a workbook to preview the messages.</div>
+          <div class="list" id="list">
+            <table>
+              <thead>
+                <tr>
+                  <th>Recipient</th>
+                  <th>Message</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="action">
+            <div class="pace">
+              <span data-icon="clock"></span>
+              <div>
+                <strong id="pace">10 seconds apart</strong
+                ><small id="timing">Between message requests</small>
+              </div>
+            </div>
+            <div class="controls">
+              <button id="report" class="secondary" hidden><span data-icon="down"></span>Report</button>
+              <button id="stop" class="danger" hidden>Stop batch</button>
+              <button id="reset" class="primary" hidden>New batch</button>
+              <button id="review" class="primary" disabled>
+                Review &amp; verify<span data-icon="arrow"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <p class="foot">
+        <span data-icon="shield"></span
+        ><span id="privacy">Your workbook and attachments stay on this computer during a test.</span>
+      </p>
+    </main>
+    <dialog id="verify" aria-labelledby="verifyTitle">
+      <form id="confirm" autocomplete="off">
+        <div class="row">
+          <h2 id="verifyTitle">Verify test batch</h2>
+          <button type="button" data-close aria-label="Close" class="icon" data-icon="x"></button>
+        </div>
+        <p id="description"></p>
+        <div id="creds" hidden>
+          <label for="phoneId">Meta Phone Number ID</label>
+          <input id="phoneId" inputmode="numeric" placeholder="ID from API Setup" />
+          <label for="token">Cloud API access token</label>
+          <input
+            id="token"
+            type="password"
+            autocomplete="new-password"
+            placeholder="Used for this batch only"
+          />
+        </div>
+        <label class="check"
+          ><input id="verified" type="checkbox" required /><span id="attestation"></span
+        ></label>
+        <label class="check" id="windowCheck" hidden
+          ><input type="checkbox" id="reply" />Every recipient of a free-form message contacted this
+          business within the last 24 hours. The window will still be open at send time.</label
+        >
+        <div class="code">
+          <label for="code">Type <strong id="digits"></strong> to confirm</label>
+          <input
+            id="code"
+            required
+            maxlength="6"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            autocomplete="off"
+            placeholder="000000"
+          />
+        </div>
+        <p id="confirmError" class="alert" role="alert" hidden></p>
+        <div class="controls">
+          <button type="button" class="secondary" data-close>Cancel</button
+          ><button id="start" type="submit" class="primary">Start test</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="guide" aria-labelledby="guideTitle">
+      <div class="row">
+        <h2 id="guideTitle">Quick guide</h2>
+        <button data-close aria-label="Close" class="icon" data-icon="x"></button>
+      </div>
+      <h3>Try a test</h3>
+      <p>
+        Choose Test mode and Load example. Review the three messages, click Review &amp; verify and type
+        the code shown. The test takes about 20 seconds. No WhatsApp login is needed.
+      </p>
+      <div class="links">
+        <a href="/contacts.xlsx" download>Example sheet</a><a href="/poster.png" download>Poster</a
+        ><a href="/schedule.txt" download>Schedule</a>
+      </div>
+      <h3>Prepare your sheet</h3>
+      <p>
+        Use the first worksheet. Include Phone with the country code and set Opt in to Yes only for
+        consenting contacts. No overrides Yes for the same number. Remove opt-outs before sending.
+      </p>
+      <p>
+        Use Message for text or a caption. Insert a column with double braces, such as {{name}}. Put a
+        filename in Attachment and add that file here. Defaults fill blank cells. Check each preview.
+      </p>
+      <h3>Send through Meta</h3>
+      <p>
+        In Live mode, select your files, review the preview and enter your Phone Number ID and access
+        token from
+        <a href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer"
+          >Meta for Developers</a
+        >. Never enter a WhatsApp login code here.
+      </p>
+      <p>
+        Use free-form messages only within 24 hours of the last inbound message. To start a conversation,
+        leave Message blank and add Template and Language columns for an approved template. Use
+        Parameters for values separated by | in order.
+      </p>
+      <p>
+        Keep the server running. Stop batch cancels pending messages only. Spacing cannot guarantee
+        account protection. Follow the
+        <a href="https://business.whatsapp.com/policy" target="_blank" rel="noreferrer"
+          >WhatsApp Business Messaging Policy</a
+        >.
+      </p>
+    </dialog>
+    <dialog id="viewer" aria-labelledby="fileTitle">
+      <div class="row">
+        <h2 id="fileTitle">Attachment</h2>
+        <button data-close aria-label="Close" class="icon" data-icon="x"></button>
+      </div>
+      <div id="fileBody"></div>
+    </dialog>
+  </body>
+</html>
