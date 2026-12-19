@@ -6,7 +6,11 @@
 
 ![Arabic contact preview with three fictional recipients](docs/preview.png)
 
+Arabic text uses [Qomra Arabic](https://iwantype.com/product/qomra/) when installed on the device. Other devices use the bundled Noto Sans Arabic. English and phone numbers use DM Sans.
+
 ## البدء باللغة العربية
+
+تستخدم الواجهة العربية خط «قمرة» عند تثبيته على الجهاز، وإلا تستخدم خط Noto Sans Arabic.
 
 1. افتح [التطبيق](https://whatsapp-sender-eight-sand.vercel.app/) واضغط على **العربية**. لتجربة آمنة اختر **إرسال من إكسل** ثم **محاكاة**. راجع المثال وأدخل رمز التأكيد الظاهر في التطبيق. لن ترسل المحاكاة أي رسالة.
 2. استخدم ملف إكسل بورقة واحدة ظاهرة وعمودين فقط، **الاسم** و**رقم الهاتف**. اختر تنسيق النص للأرقام وأدخل رمز البلد. يدعم التطبيق أرقام الجوال السورية التي تبدأ بـ 09 والأرقام العربية والغربية. يتحقق من الأرقام ويحتفظ بأول صف صالح لكل رقم ويعرض أرقام الصفوف المستبعدة.
