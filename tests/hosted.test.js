@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { randomUUID, randomBytes } from "node:crypto";
 import { Accounts, sessionToken } from "../cloud/accounts.js";
 import { createWorker } from "../cloud/worker.js";
+import { createSessions } from "../companion/sessions.js";
 import { Dispatcher } from "../web/queue.js";
 
 test("private account lifecycle and isolated, verified cloud requests", async (t) => {
@@ -114,4 +115,43 @@ test("private account lifecycle and isolated, verified cloud requests", async (t
   );
   assert.equal((await req("signin", one)).error, "badLogin");
   assert.equal((await req("me", {}, back.cookie)).username, null);
+});
+
+test("concurrent live batches share the time left on a hosted worker", async (t) => {
+  const dispatcher = new Dispatcher(undefined, 10000);
+  const tabs = [randomUUID(), randomUUID()];
+  let nextPhone = 0;
+  const sessions = createSessions(
+    () => ({
+      state: "ready",
+      phone: "1202555014" + nextPhone++,
+      id: randomUUID(),
+      connect() {},
+      info() {
+        return { state: this.state };
+      },
+      async disconnect() {},
+    }),
+    dispatcher,
+    Date.now() + 113000,
+  );
+  t.after(() => sessions.close());
+  const input = {
+    mode: "live",
+    message: "Sample",
+    records: Array.from({ length: 5 }, (_, i) => ({
+      row: i + 2,
+      values: { name: "Example", phone: "44791112345" + i },
+    })),
+  };
+  const request = (i, action, data = {}) => sessions.handle("owner" + i, tabs[i], action, data);
+  const previews = [];
+  for (const i of [0, 1]) {
+    await request(i, "link");
+    const { id, code } = await request(i, "preview", input);
+    previews.push({ id, code, verified: true, mode: "live" });
+  }
+  await request(0, "confirm", previews[0]);
+  await assert.rejects(request(1, "confirm", previews[1]), /batchTime/);
+  await request(0, "stop", { id: previews[0].id });
 });

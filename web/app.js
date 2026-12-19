@@ -89,27 +89,166 @@ function notice(problem = "", id = "alert") {
 }
 const ready = () => link.state === "ready";
 const activeMode = () => (page === "self" ? "self" : mode);
-async function local(path, body = {}) {
-  let response;
+const hosted = location.origin !== LOCAL;
+let username = null,
+  signup = false,
+  resumeLink = false,
+  deadline = 0;
+const channel =
+  hosted && typeof BroadcastChannel === "function" ? new BroadcastChannel("sender-login") : null;
+function resetSession() {
+  sessionStorage.removeItem("linking");
+  sessionStorage.removeItem("liveBatch");
+  sessionStorage.removeItem("senderSession");
+  location.reload();
+}
+if (channel) channel.onmessage = resetSession;
+function profileUI() {
+  $("profile").hidden = !hosted;
+  $("profile").textContent = username || t("signin");
+  $("profile").title = username ? t("profile") : t("signin");
+  $("profile").disabled = !!run && run.state === "Running";
+  $("remaining").hidden = !hosted || !username || !deadline;
+  if (!$("remaining").hidden)
+    $("remaining").textContent = t("remaining", {
+      n: Math.max(0, Math.ceil((deadline - Date.now()) / 60000)),
+    });
+}
+async function request(action, body = {}) {
+  const headers = { "Content-Type": "application/json", "X-Sender-Session": session };
+  if (hosted) headers["X-Sender-Action"] = action;
+  let response, data;
   try {
-    response = await fetch(LOCAL + "/" + path, {
+    response = await fetch(hosted ? "/api/sender" : "/" + action, {
       method: "POST",
-      targetAddressSpace: "loopback",
-      headers: { "Content-Type": "application/json", "X-Sender-Session": session },
-      credentials: "omit",
+      headers,
+      credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(path === "preview" ? 45000 : 12000),
-      body: JSON.stringify({ ...body, version: 2 }),
+      signal: AbortSignal.timeout(hosted ? 235000 : 45000),
+      body: JSON.stringify({ ...body, account: username, version: 2 }),
     });
+    data = await response.json();
   } catch {
-    throw new Problem("unreachable");
+    throw new Problem(action === "confirm" ? "unconfirmed" : "unreachable");
   }
-  const data = await response.json();
   if (data.version !== 2) throw new Problem("updateHelper");
-  if (!response.ok) throw new Problem(data.error || "requestError", data.args);
+  if (!response.ok) {
+    if (hosted && response.status === 401 && username) resetSession();
+    throw new Problem(
+      hosted && data.error === "needChrome" ? "cloudUnavailable" : data.error || "requestError",
+      data.args,
+    );
+  }
+  if (hosted && data.deadline) {
+    deadline = data.deadline;
+    profileUI();
+  }
   return data;
 }
+// Vercel Functions limit individual payloads. Send large previews in
+// ordered pieces held only in the authenticated tab's worker memory.
+async function sendRequest(action, body = {}) {
+  if (hosted && action === "preview") {
+    const payload = JSON.stringify(body);
+    if (new Blob([payload]).size > 2800000) {
+      const upload = crypto.randomUUID();
+      let parts = 0;
+      for (let i = 0; i < payload.length;) {
+        let end = Math.min(i + 1450000, payload.length);
+        while (new Blob([JSON.stringify(payload.slice(i, end))]).size > 2900000)
+          end = i + Math.floor((end - i) / 2);
+        await request("chunk", { upload, index: parts, data: payload.slice(i, end) });
+        parts++;
+        i = end;
+      }
+      return request("preview", { upload, parts });
+    }
+  }
+  return request(action, body);
+}
+function authUI() {
+  $("authTitle").textContent = username || t(signup ? "signup" : "signin");
+  $("authIntro").textContent = t(username ? "signoutHint" : signup ? "signupIntro" : "authIntro");
+  $("authForm").hidden = !!username;
+  $("signedIn").hidden = !username;
+  $("repeat").hidden = $("passwordHint").hidden = !signup;
+  $("passwordRepeat").required = signup;
+  $("password").autocomplete = signup ? "new-password" : "current-password";
+  $("authSubmit").textContent = t(signup ? "signup" : "signin");
+  $("switchAuth").textContent = t(signup ? "alreadyMember" : "newHere");
+  notice("", "authNotice");
+}
+function openAuth(after = false) {
+  resumeLink = after;
+  signup = false;
+  $("deleteForm").hidden = true;
+  $("deletePrompt").hidden = false;
+  authUI();
+  $("authDialog").showModal();
+  if (!username) $("username").focus();
+}
+$("profile").onclick = () => openAuth();
+$("switchAuth").onclick = () => {
+  signup = !signup;
+  $("password").value = $("passwordRepeat").value = "";
+  authUI();
+};
+$("authDialog").onclose = () => {
+  $("authForm").reset();
+  $("deleteForm").reset();
+};
+function busyAuth(busy) {
+  for (const item of $("authDialog").querySelectorAll("button,input")) item.disabled = busy;
+  $("authNotice").classList.toggle("working", busy);
+  $("authDialog").oncancel = busy ? (e) => e.preventDefault() : null;
+}
+$("authForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const password = $("password").value;
+  if (signup && password !== $("passwordRepeat").value) return notice("mismatch", "authNotice");
+  busyAuth(true);
+  notice("working", "authNotice");
+  try {
+    const data = await request(signup ? "signup" : "signin", {
+      username: $("username").value,
+      password,
+    });
+    username = data.username;
+    channel?.postMessage("changed");
+    $("authDialog").close();
+    profileUI();
+    if (resumeLink) openLink();
+  } catch (err) {
+    notice(err, "authNotice");
+  } finally {
+    busyAuth(false);
+  }
+};
+async function endLogin(remove = false) {
+  const details = remove
+    ? { password: $("deletePassword").value, confirm: $("deleteConfirmed").checked }
+    : {};
+  busyAuth(true);
+  try {
+    await request(remove ? "deleteAccount" : "logout", details);
+    channel?.postMessage("changed");
+    resetSession();
+  } catch (err) {
+    notice(err, "authNotice");
+    busyAuth(false);
+  }
+}
+$("logout").onclick = () => endLogin();
+$("deletePrompt").onclick = () => {
+  $("deleteForm").hidden = false;
+  $("deletePrompt").hidden = true;
+  $("deletePassword").focus();
+};
+$("deleteForm").onsubmit = (e) => {
+  e.preventDefault();
+  endLogin(true);
+};
 
 function connectionUI() {
   const { state, phone, qr, error } = link;
@@ -123,7 +262,7 @@ function connectionUI() {
   $("review").textContent = t(mode === "test" ? "reviewTest" : ready() ? "reviewBatch" : "link");
   $("linkTitle").textContent = t(state);
   $("linkHelp").textContent = t(error || state + "Help", { phone });
-  $("setup").hidden = state !== "offline";
+
   $("qrCode").hidden = !qr;
   if (qr && $("qrCode").getAttribute("src") !== qr) $("qrCode").src = qr;
   if (!qr) $("qrCode").removeAttribute("src");
@@ -140,7 +279,7 @@ async function connect(start = false) {
     connectionUI();
   }
   try {
-    const next = await local(start ? "link" : "connection");
+    const next = await sendRequest(start ? "link" : "connection");
     if (watchVersion !== version) return;
     link = next;
     sessionStorage.linking = "yes";
@@ -155,6 +294,7 @@ async function connect(start = false) {
   connectionUI();
 }
 function openLink() {
+  if (hosted && !username) return openAuth(true);
   if (!$("linkDialog").open) $("linkDialog").showModal();
   if (["offline", "error"].includes(link.state)) connect(true);
   else connectionUI();
@@ -166,7 +306,7 @@ $("unlink").onclick = async () => {
   clearTimeout(watch);
   $("unlink").disabled = true;
   try {
-    await local("unlink");
+    await sendRequest("unlink");
     sessionStorage.removeItem("linking");
     link = { state: "offline" };
     connectionUI();
@@ -555,7 +695,10 @@ async function review() {
             ? [own]
             : []
           : [...files.values()].filter((f) => preview.some((r) => r.attachment === f.name));
-      pending = await local("preview", { ...data, files: await Promise.all(selected.map(encode)) });
+      pending = await sendRequest("preview", {
+        ...data,
+        files: await Promise.all(selected.map(encode)),
+      });
     }
     const test = pending.mode === "test";
 
@@ -597,6 +740,7 @@ $("review").onclick = $("ownGo").onclick = review;
 function showRun(data, force = false) {
   const changed = force || !run || run.rows.some((r, i) => r.status !== data.rows[i]?.status);
   run = data;
+  profileUI();
   lock(true);
   $("language").disabled = false;
   $("result").hidden = false;
@@ -624,7 +768,9 @@ async function track(id, test, cancel = false) {
   const active = ++tracking;
   clearTimeout(refresh);
   try {
-    const data = test ? simulation.status(id, cancel) : await local(cancel ? "stop" : "status", { id });
+    const data = test
+      ? simulation.status(id, cancel)
+      : await sendRequest(cancel ? "stop" : "status", { id });
     if (active !== tracking) return;
     showRun(data);
     if (data.state === "Running") refresh = setTimeout(() => track(id, test), 800);
@@ -648,7 +794,7 @@ $("confirm").onsubmit = async (e) => {
       code: digits($("code").value.trim()),
     };
     const test = kind === "test";
-    const result = test ? simulation.confirm(request) : await local("confirm", request);
+    const result = test ? simulation.confirm(request) : await sendRequest("confirm", request);
     if (!test) sessionStorage.liveBatch = JSON.stringify({ id, kind });
     $("verify").close();
     showRun(result);
@@ -665,6 +811,7 @@ $("again").onclick = () => {
   clearTimeout(refresh);
   sessionStorage.removeItem("liveBatch");
   run = null;
+  profileUI();
   pending = null;
   lock(false);
   $("result").hidden = true;
@@ -696,6 +843,7 @@ $("report").onclick = () => {
 };
 
 function languageUI() {
+  profileUI();
   document.documentElement.lang = language;
   document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   document.title = t("brand");
@@ -725,6 +873,20 @@ $("language").onclick = () => {
   languageUI();
 };
 languageUI();
+if (hosted) {
+  try {
+    const info = await request("me");
+    username = info.username;
+    if (!username) {
+      sessionStorage.removeItem("linking");
+      sessionStorage.removeItem("liveBatch");
+    }
+    profileUI();
+    setInterval(profileUI, 30000);
+  } catch (err) {
+    notice(err);
+  }
+}
 if (sessionStorage.linking) connect();
 if (sessionStorage.liveBatch) {
   const { id, kind } = JSON.parse(sessionStorage.liveBatch);

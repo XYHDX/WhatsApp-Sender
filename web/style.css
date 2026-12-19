@@ -974,3 +974,95 @@ html[dir="ltr"] td b {
   color: #255942;
   font-weight: 620;
 }
+
+#profile {
+  max-width: 130px;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--green);
+}
+#switchAuth,
+#deletePrompt {
+  margin: 18px auto 0;
+}
+#deletePrompt,
+#authNotice:not(.working) {
+  color: var(--warn);
+}
+#deleteForm > .stop {
+  margin-top: 18px;
+  width: 100%;
+}
+#authDialog form > label {
+  margin-top: 17px;
+}
+#authTitle {
+  overflow-wrap: anywhere;
+  padding-inline-end: 38px;
+}
+#authDialog input:not([type="checkbox"]) {
+  padding: 12px 14px;
+  margin: 6px 0;
+}
+#authDialog #passwordHint {
+  margin-top: 5px;
+}
+#authNotice.working {
+  color: var(--green);
+}
+#remaining {
+  display: block;
+  margin-bottom: 20px;
+  text-align: end;
+}
+@media (max-width: 1060px) {
+  .tools {
+    gap: 10px;
+  }
+  #profile {
+    max-width: 92px;
+  }
+}
+@media (max-width: 570px) {
+  #profile {
+    max-width: 84px;
+  }
+  .tools {
+    gap: 9px;
+  }
+  .brand span {
+    display: none;
+  }
+  .tools button {
+    font-size: 12px;
+  }
+  #account.linked #state {
+    max-width: 67px;
+  }
+}
+@media (max-width: 380px) {
+  #profile {
+    max-width: 82px;
+  }
+  .tools {
+    gap: 7px;
+  }
+  .brand img {
+    width: 27px;
+  }
+  nav button {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 360px) {
+  .bar:has(#profile:not([hidden])) .brand {
+    display: none;
+  }
+  .tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

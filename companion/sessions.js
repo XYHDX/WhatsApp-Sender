@@ -25,6 +25,20 @@ export function createSessions(
   deadline = Infinity,
 ) {
   const sessions = new Map();
+  // Each active batch competes for the same 10-second slots. Count the
+  // remaining rows again at confirmation so a second user cannot reserve
+  // slots already needed by the first batch.
+  function checkRemaining(rows) {
+    let total = rows.length;
+    for (const { queue } of sessions.values()) {
+      if (queue.running) {
+        total += queue.batch.rows.filter((r) =>
+          ["Ready", "Checking", "Waiting", "Sending"].includes(r.status),
+        ).length;
+      }
+    }
+    if (Date.now() + total * SPACING + 30000 >= deadline) throw new Problem("batchTime");
+  }
   async function release(key) {
     const session = sessions.get(key);
     if (!session) return;
@@ -94,13 +108,11 @@ export function createSessions(
         }
         if (!["live", "self"].includes(body.mode)) throw new Problem("mode");
         const result = queue.preview(body, readFiles(body.files));
-        if (Date.now() + result.rows.length * SPACING + 30000 >= deadline)
-          throw new Problem("batchTime");
+        checkRemaining(result.rows);
         return result;
       }
       case "confirm":
-        if (queue.batch && Date.now() + queue.batch.rows.length * SPACING + 30000 >= deadline)
-          throw new Problem("batchTime");
+        if (queue.batch?.state === "Preview") checkRemaining(queue.batch.rows);
         return queue.confirm(body);
       case "status":
       case "stop":

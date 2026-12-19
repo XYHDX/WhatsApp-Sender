@@ -18,50 +18,6 @@ async function bounded(action, ms, detail) {
   }
 }
 
-class BrowserAuth extends WA.NoAuth {
-  async afterBrowserInitialized() {
-    const browser = this.client.pupBrowser;
-    const child = browser.process();
-    const events = (this.client.health = new Set());
-    this.client.pupPage.once("error", () => events.add("pageError"));
-    browser.once("disconnected", () => events.add("disconnected"));
-    child?.once("exit", (code, signal) => events.add("exit-" + (signal || code)));
-    child?.stderr?.on("data", (buffer) => {
-      const msg = buffer.toString();
-      for (const code of [
-        "FATAL",
-        "SIGSEGV",
-        "SIGILL",
-        "SIGTRAP",
-        "signal 11",
-        "Check failed",
-        "fontconfig",
-        "zygote",
-        "gpu_process",
-        "ssl_client",
-        "nss_util",
-        "Permission denied",
-        "loading shared libraries",
-        "out of memory",
-        "Failed to move to new namespace",
-        "unsupported",
-        "Received signal",
-        "crashpad",
-        "cannot open",
-        "not found",
-        "failed to start",
-        "thread_create",
-        "symbol lookup",
-        "bus error",
-      ]) {
-        if (msg.toLowerCase().includes(code.toLowerCase())) events.add(code);
-      }
-      const fatal = msg.match(/FATAL:[^\]\n]*?([\w-]+\.cc)[:(](\d+)/);
-      if (fatal) events.add(fatal[1] + ":" + fatal[2]);
-    });
-  }
-}
-
 function createClient() {
   const executablePath = [
     process.env.CHROME_PATH,
@@ -73,7 +29,7 @@ function createClient() {
   ].find((path) => path && existsSync(path));
   if (!executablePath) throw new Problem("needChrome");
   return new WA.Client({
-    authStrategy: new BrowserAuth(),
+    authStrategy: new WA.NoAuth(),
     webVersionCache: { type: "none" },
     puppeteer: {
       executablePath,
@@ -120,21 +76,6 @@ async function close(client, logout) {
   await client.destroy().catch(() => {});
 }
 
-// Return a fixed diagnostic code only. Browser exceptions can include private content.
-export function startupCode(error) {
-  const text = String(error?.message || error);
-  const network = text.match(/net::(ERR_[A-Z_]+)/)?.[1];
-  if (network) return network;
-  if (/loading shared libraries/.test(text)) return "library";
-  if (/sandbox|zygote/i.test(text)) return "browserPermissions";
-  if (/spawn.*ENOENT|executable.*not found/i.test(text)) return "executable";
-  if (/launch|browser process/i.test(text)) return "browserLaunch";
-  if (/auth timeout|timed out|timeout/i.test(text)) return "timeout";
-  if (/protocol|target closed|session closed/i.test(text)) return "browserClosed";
-  if (/require|module|not a function/i.test(text)) return "module";
-  if (/EACCES|EPERM/.test(text)) return "permissions";
-  return "initialization";
-}
 export class Link {
   constructor(create = createClient) {
     this.create = create;
@@ -142,7 +83,7 @@ export class Link {
   }
 
   info() {
-    return { state: this.state, phone: this.phone, qr: this.qr, error: this.error, reason: this.reason };
+    return { state: this.state, phone: this.phone, qr: this.qr, error: this.error };
   }
   async disconnect() {
     clearTimeout(this.openTimer);
@@ -156,7 +97,7 @@ export class Link {
     if (this.client) return;
     const client = (this.client = this.create());
     this.id = randomUUID();
-    this.error = this.qr = this.reason = null;
+    this.error = this.qr = null;
     this.state = "opening";
     let revision = 0;
     const fail = (detail) => {
@@ -221,12 +162,7 @@ export class Link {
       .then(() => {
         if (this.client !== client) void close(client, false);
       })
-      .catch((error) => {
-        if (this.client === client) {
-          this.reason = [startupCode(error), ...(client.health || [])].join(" ");
-          fail("startError");
-        }
-      });
+      .catch(() => fail("startError"));
   }
   async resolve(row, linkId) {
     const current = this.client;

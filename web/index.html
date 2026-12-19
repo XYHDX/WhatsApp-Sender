@@ -50,10 +50,12 @@
       <div class="tools">
         <button id="language" lang="ar" data-i18n="language">العربية</button
         ><button id="guideButton" data-i18n="help">Help</button>
+        <button id="profile" dir="auto" hidden>Sign in</button>
         <button id="account"><i></i><span id="state" dir="auto">Not linked</span></button>
       </div>
     </header>
     <main class="frame">
+      <small id="remaining" role="status" hidden></small>
       <div id="alert" role="alert" hidden></div>
       <div id="compose">
         <section class="editor">
@@ -238,6 +240,70 @@
         </div>
       </div>
     </main>
+    <dialog id="authDialog" aria-labelledby="authTitle">
+      <button data-close class="close" data-label="close" aria-label="Close">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <h2 id="authTitle" dir="auto"></h2>
+      <p id="authIntro"></p>
+      <form id="authForm" method="post" autocomplete="on" novalidate>
+        <label for="username" data-i18n="username">Username</label>
+        <input
+          type="text"
+          name="username"
+          id="username"
+          required
+          minlength="3"
+          maxlength="40"
+          autocapitalize="none"
+          spellcheck="false"
+          autocomplete="username"
+          dir="auto"
+        />
+        <label for="password" data-i18n="password">Password</label>
+        <input
+          type="password"
+          name="password"
+          id="password"
+          autocomplete="current-password"
+          required
+          minlength="12"
+          maxlength="128"
+        />
+        <small id="passwordHint" hidden data-i18n="passwordFormat">Use 12–128 characters.</small>
+        <div id="repeat" hidden>
+          <label for="passwordRepeat" data-i18n="passwordRepeat">Confirm password</label>
+          <input id="passwordRepeat" type="password" maxlength="128" autocomplete="new-password" />
+        </div>
+        <button class="primary" id="authSubmit" type="submit"></button>
+        <button class="text" id="switchAuth" type="button"></button>
+      </form>
+      <div id="signedIn" hidden>
+        <button class="primary" id="logout" data-i18n="logout">Sign out</button>
+        <button class="text" id="deletePrompt" data-i18n="deleteAccount">Delete account</button>
+        <form id="deleteForm" method="post" hidden>
+          <p data-i18n="deleteWarning">
+            Enter your password to permanently delete your Sender account and sign out on every device.
+            Your WhatsApp account is unaffected.
+          </p>
+          <label for="deletePassword" data-i18n="password">Password</label>
+          <input
+            id="deletePassword"
+            type="password"
+            required
+            maxlength="128"
+            autocomplete="current-password"
+          />
+          <label class="check"
+            ><input id="deleteConfirmed" type="checkbox" required /><span data-i18n="deleteCheck"
+              >I want to permanently delete my Sender account.</span
+            ></label
+          >
+          <button type="submit" class="stop" data-i18n="deleteAccount">Delete account</button>
+        </form>
+      </div>
+      <small id="authNotice" role="status" hidden></small>
+    </dialog>
     <dialog id="linkDialog">
       <button data-close class="close" data-label="close" aria-label="Close">
         <svg><use href="#cross" /></svg>
@@ -245,28 +311,10 @@
       <h2 id="linkTitle">Link WhatsApp</h2>
       <p id="linkHelp"></p>
       <img id="qrCode" hidden data-alt="qrAlt" alt="Scan this WhatsApp Web QR code with your phone" />
-      <div id="setup" hidden>
-        <p data-i18n="setup">
-          On your Mac, open the WhatsApp Sender folder on your desktop. Double-click Start.command and
-          keep Terminal open.
-        </p>
-        <p data-i18n="localAccess">
-          Allow local network access in this browser or open the app on your computer.
-        </p>
-        <a href="http://127.0.0.1:8765/" target="_blank" rel="noreferrer" data-i18n="localApp"
-          >Open local app</a
-        >
-        <a
-          href="https://github.com/XYHDX/WhatsApp-Sender#readme"
-          target="_blank"
-          rel="noreferrer"
-          data-i18n="guideLink"
-          >Setup instructions</a
-        >
-      </div>
       <small id="linkNote" data-i18n="linkNote"
-        >Only scan a code on your own computer. This unofficial helper gets access to your account.
-        WhatsApp may restrict automated use.</small
+        >Scan only a QR you requested. This connects your WhatsApp to a temporary hosted browser. The
+        service can access your chats while linked. Disconnect when finished. WhatsApp may restrict
+        automation.</small
       >
       <button id="linkAction" class="primary"></button>
       <button id="unlink" hidden>Disconnect this device</button>
@@ -307,18 +355,10 @@
       <h2 data-i18n="how">How to send</h2>
       <h3 data-i18n="testPhone">Test with your phone</h3>
       <p data-i18n="phoneHelp">
-        Start the desktop helper. Choose Link WhatsApp, then scan the QR from Linked devices on your
-        phone. Check your number and message, then type the six digits shown here. Never share a QR or
-        WhatsApp login code.
+        Sign in or create an account. Select Link WhatsApp and scan the code from Linked devices on your
+        phone. Review your number and message. Enter the six digits displayed in the app. Never share a
+        login code.
       </p>
-      <a
-        class="guideLink"
-        href="https://github.com/XYHDX/WhatsApp-Sender#readme"
-        target="_blank"
-        rel="noreferrer"
-        data-i18n="guideLink"
-        >Setup instructions</a
-      >
       <h3 data-i18n="batch">Excel batch</h3>
       <p data-i18n="excelHelp">
         Use one visible .xlsx sheet with only Name and Phone, or الاسم and رقم الهاتف. Format phones as
@@ -332,12 +372,13 @@
       </p>
       <h3 data-i18n="privacy">Keep your session private</h3>
       <p data-i18n="sessionHelp">
-        Each user opens a separate tab and scans their own QR. Click your linked number to disconnect.
-        Stop cancels pending messages. Check WhatsApp before retrying a failed send.
+        Use your own account and QR code. This app runs WhatsApp Web in a temporary cloud browser. Live
+        messages, files and contacts pass through the service. Disconnect from your phone when done. A
+        new cloud session needs a fresh QR scan.
       </p>
       <p data-i18n="paceHelp">
-        Everyone on this helper shares a 10-second minimum delay. WhatsApp can still restrict automated
-        messaging.
+        All users share a minimum delay of 10 seconds between sends. WhatsApp may still restrict
+        automated messaging.
       </p>
     </dialog>
     <dialog id="viewer">

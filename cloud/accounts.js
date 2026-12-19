@@ -42,6 +42,17 @@ export class Accounts {
       .get(key, Date.now());
     return user ? { ...user, key } : null;
   }
+  // A delete and new signup may reuse a SQLite row id while scrypt is running.
+  // Recheck the original record before issuing a session or committing a delete.
+  matches(row, hash) {
+    return (
+      row &&
+      timingSafeEqual(hash, row.password_hash) &&
+      !!this.db
+        .prepare("SELECT 1 FROM users WHERE id=? AND name=? AND salt=?")
+        .get(row.id, row.name, row.salt)
+    );
+  }
   async remove(user, password) {
     if (typeof password !== "string" || password.length > 128) throw new Problem("badLogin");
     this.limit("delete:" + user.id, 5);
@@ -53,7 +64,7 @@ export class Accounts {
       p: 3,
       maxmem: 64 * 1024 * 1024,
     });
-    if (!timingSafeEqual(hash, row.password_hash)) throw new Problem("badLogin");
+    if (!this.matches(row, hash)) throw new Problem("badLogin");
     const keys = this.db.prepare("SELECT digest FROM sessions WHERE user_id=?").all(user.id);
     this.db.prepare("DELETE FROM users WHERE id=?").run(user.id);
     return keys.map((row) => row.digest);
@@ -98,7 +109,7 @@ export class Accounts {
           .run(name, salt, hash);
         if (!insert.changes) throw new Problem("nameTaken");
         id = insert.lastInsertRowid;
-      } else if (!row || !timingSafeEqual(hash, row.password_hash)) throw new Problem("badLogin");
+      } else if (!this.matches(row, hash)) throw new Problem("badLogin");
       this.db.prepare("DELETE FROM sessions WHERE expires<=?").run(Date.now());
       const token = randomBytes(32).toString("hex");
       this.db

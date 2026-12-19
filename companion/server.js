@@ -9,7 +9,6 @@ import { createSessions, validTab } from "./sessions.js";
 const HOST = "127.0.0.1",
   PORT = 8765;
 export const LOCAL = "http://" + HOST + ":" + PORT;
-export const PRODUCTION = "https://whatsapp-sender-eight-sand.vercel.app";
 const publicRoot = fileURLToPath(new URL("../dist/", import.meta.url));
 const mime = {
   html: "text/html; charset=utf-8",
@@ -27,7 +26,6 @@ export function createServer(createLink = () => new Link(), dispatcher) {
   const assets = new Map(
     readdirSync(publicRoot).map((name) => ["/" + name, readFileSync(publicRoot + name)]),
   );
-  const origins = new Set([LOCAL, PRODUCTION]);
   const server = http.createServer(async (req, res) => {
     const reply = (status, body) => {
       res.writeHead(status, { "Content-Type": "application/json" });
@@ -47,7 +45,7 @@ export function createServer(createLink = () => new Link(), dispatcher) {
       return res.end(assets.get(path));
     }
     const origin = req.headers.origin;
-    if (!origins.has(origin)) return reply(403, { error: "unsupported" });
+    if (origin !== LOCAL) return reply(403, { error: "unsupported" });
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");

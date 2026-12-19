@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
-import { createServer, LOCAL, PRODUCTION } from "../companion/server.js";
+import { createServer, LOCAL } from "../companion/server.js";
 import { Dispatcher } from "../web/queue.js";
 
 // Exercise the same HTTP handlers in memory without opening a port or Chrome.
@@ -64,7 +64,10 @@ test("linked tabs isolate QR codes, numbers, batches and disconnects by origin a
   const [first, second] = await Promise.all([a("link"), b("link")]);
   assert.notEqual(first.phone, second.phone);
   assert.notEqual(first.qr, second.qr);
-  assert.equal((await session(server, key, PRODUCTION)("connection")).error, "linkFirst");
+  assert.equal(
+    (await session(server, key, "https://whatsapp-sender-eight-sand.vercel.app")("connection")).status,
+    403,
+  );
   const input = { mode: "self", message: "Private text" };
   const x = await a("preview", input),
     y = await b("preview", { ...input, message: "Different text" });

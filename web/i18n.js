@@ -1,5 +1,107 @@
 // Each pair is [English, Arabic]. Named substitutions are plain text.
 export const messages = {
+  openingHelp: [
+    "Preparing WhatsApp Web. The first connection can take up to two minutes.",
+    "يجري تجهيز واتساب ويب. قد يستغرق الاتصال الأول دقيقتين.",
+  ],
+  offline: ["Connect WhatsApp", "الاتصال بواتساب"],
+  offlineHelp: [
+    "Try connecting again to get a new QR code.",
+    "حاول الاتصال مجدداً للحصول على رمز QR جديد.",
+  ],
+  linkNote: [
+    "Scan only a QR you requested. This connects your WhatsApp to a temporary hosted browser. The service can access your chats while linked. Disconnect when finished. WhatsApp may restrict automation.",
+    "امسح فقط الرمز الذي طلبته بنفسك. سيُربط واتساب بمتصفح مؤقت على الخادم ويمكن للخدمة الوصول إلى محادثاتك أثناء الربط. افصل الجهاز بعد الانتهاء. قد يقيّد واتساب الإرسال الآلي.",
+  ],
+  phoneHelp: [
+    "Sign in or create an account. Select Link WhatsApp and scan the code from Linked devices on your phone. Review your number and message. Enter the six digits displayed in the app. Never share a login code.",
+    "سجّل الدخول أو أنشئ حساباً. اختر ربط واتساب وامسح الرمز من الأجهزة المرتبطة على هاتفك. راجع رقمك ورسالتك وأدخل الأرقام الستة الظاهرة في التطبيق. لا تشارك رمز تسجيل الدخول.",
+  ],
+  sessionHelp: [
+    "Use your own account and QR code. This app runs WhatsApp Web in a temporary cloud browser. Live messages, files and contacts pass through the service. Disconnect from your phone when done. A new cloud session needs a fresh QR scan.",
+    "استخدم حسابك ورمزك الخاص. يعمل واتساب ويب في متصفح سحابي مؤقت. تمر الرسائل والمرفقات وجهات الاتصال عبر الخادم عند الإرسال الفعلي. افصل الجهاز من هاتفك عند الانتهاء وامسح رمزاً جديداً لكل جلسة سحابية جديدة.",
+  ],
+  paceHelp: [
+    "All users share a minimum delay of 10 seconds between sends. WhatsApp may still restrict automated messaging.",
+    "يفصل التطبيق 10 ثوانٍ على الأقل بين الرسائل لجميع المستخدمين. قد يقيّد واتساب الإرسال الآلي رغم ذلك.",
+  ],
+  startError: [
+    "WhatsApp Web could not start. Try linking again later.",
+    "تعذّر تشغيل واتساب ويب. حاول الربط لاحقاً.",
+  ],
+  unreachable: [
+    "The service is unavailable. Check your connection and try again.",
+    "تعذر الاتصال بالخدمة. تحقق من اتصالك وحاول مجدداً.",
+  ],
+  updateHelper: ["Refresh the page to load the current version.", "حدّث الصفحة لتحميل الإصدار الحالي."],
+  signin: ["Sign in", "تسجيل الدخول"],
+  signup: ["Create account", "إنشاء حساب"],
+  newHere: ["Create an account", "إنشاء حساب جديد"],
+  alreadyMember: ["Sign in instead", "لديّ حساب بالفعل"],
+  authIntro: [
+    "Use your WhatsApp Sender account to link a phone. You can try a simulation without signing in.",
+    "استخدم حسابك في مرسل واتساب لربط هاتفك. يمكنك تجربة المحاكاة دون تسجيل الدخول.",
+  ],
+  signupIntro: [
+    "Choose a username and a new password for this app. Keep them safe. No email recovery is available.",
+    "اختر اسم مستخدم وكلمة مرور جديدة لهذا التطبيق. احتفظ بهما في مكان آمن. لا يتوفر استرداد عبر البريد الإلكتروني.",
+  ],
+  username: ["Username", "اسم المستخدم"],
+  password: ["Password", "كلمة المرور"],
+  passwordRepeat: ["Confirm password", "تأكيد كلمة المرور"],
+  usernameFormat: [
+    "Use 3–40 letters, digits, dots, dashes or underscores. Start with a letter or number.",
+    "استخدم من 3 إلى 40 حرفاً أو رقماً أو نقطة أو شرطة أو شرطة سفلية. ابدأ بحرف أو رقم.",
+  ],
+  passwordFormat: ["Use 12–128 characters.", "استخدم 12 إلى 128 حرفاً."],
+  mismatch: ["The passwords do not match.", "كلمتا المرور غير متطابقتين."],
+  nameTaken: ["That username is already taken.", "اسم المستخدم محجوز."],
+  badLogin: ["Incorrect username or password.", "اسم المستخدم أو كلمة المرور غير صحيحة."],
+  loginNeeded: ["Sign in to continue.", "سجّل الدخول للمتابعة."],
+  alreadySignedIn: [
+    "Already signed in. Refresh to continue.",
+    "أنت مسجّل الدخول بالفعل. حدّث الصفحة للمتابعة.",
+  ],
+  rateLimited: [
+    "Too many attempts. Wait ten minutes and try again.",
+    "تجاوزت عدد المحاولات. انتظر عشر دقائق ثم حاول مجدداً.",
+  ],
+  logout: ["Sign out", "تسجيل الخروج"],
+  profile: ["My account", "حسابي"],
+  signoutHint: [
+    "Signing out disconnects this browser and stops pending sends. A message already in flight may still send.",
+    "يؤدي تسجيل الخروج إلى فصل هذا المتصفح وإيقاف الرسائل المعلّقة. قد يكتمل إرسال رسالة بدأ إرسالها بالفعل.",
+  ],
+  working: [
+    "Connecting to the server… The first sign-in may take a couple of minutes.",
+    "جارٍ الاتصال بالخادم… قد يستغرق تسجيل الدخول الأول دقيقتين.",
+  ],
+  cloudUnavailable: [
+    "The cloud service could not start. Please try again in a minute.",
+    "تعذر تشغيل الخدمة السحابية. حاول مجدداً بعد دقيقة.",
+  ],
+  renewSoon: [
+    "This cloud session is about to end. Wait a moment and reconnect.",
+    "توشك الجلسة السحابية على الانتهاء. انتظر قليلاً ثم أعد الاتصال.",
+  ],
+  batchTime: [
+    "This batch needs more time than the current session has left. Use a smaller batch or link again after it ends.",
+    "لا يكفي الوقت المتبقي لهذه الدفعة. اختر دفعة أصغر أو أعد الربط بعد انتهاء الجلسة.",
+  ],
+  remaining: [
+    "Hosted session · {n} min left. Scan again after it ends.",
+    "متبقي {n} دقيقة للجلسة السحابية. امسح الرمز مجدداً بعد انتهائها.",
+  ],
+  deleteAccount: ["Delete account", "حذف الحساب"],
+  deleteWarning: [
+    "Enter your password to permanently delete your Sender account and sign out on every device. Your WhatsApp account is unaffected.",
+    "أدخل كلمة المرور لحذف حساب مرسل واتساب نهائياً وتسجيل الخروج من جميع الأجهزة. سيبقى حساب واتساب كما هو.",
+  ],
+  deleteCheck: [
+    "I want to permanently delete my Sender account.",
+    "أرغب في حذف حسابي في التطبيق نهائياً.",
+  ],
+  cancel: ["Cancel", "إلغاء"],
   brand: ["WhatsApp Sender", "مرسل واتساب"],
   language: ["العربية", "English"],
   messageType: ["Message type", "نوع الإرسال"],
@@ -76,10 +178,6 @@ export const messages = {
   notLinked: ["Not linked", "غير مرتبط"],
   linking: ["Linking…", "جارٍ الربط…"],
   opening: ["Opening WhatsApp Web", "جارٍ فتح واتساب ويب"],
-  openingHelp: [
-    "Keep the helper open while WhatsApp generates the QR code.",
-    "اترك البرنامج المحلي مفتوحاً حتى يظهر رمز QR.",
-  ],
   scan: ["Scan to link", "امسح الرمز للربط"],
   scanHelp: [
     "In WhatsApp on your phone, open Settings or the three-dot menu. Choose Linked devices, then Link a device.",
@@ -96,26 +194,7 @@ export const messages = {
     "تم الربط بالرقم ⁦+{phone}⁩. تأكد من أنه رقمك قبل الإرسال.",
   ],
   error: ["Couldn’t link WhatsApp", "تعذّر ربط واتساب"],
-  offline: ["Start the desktop helper", "شغّل البرنامج المحلي"],
-  offlineHelp: [
-    "WhatsApp Web needs the helper on this computer.",
-    "يحتاج واتساب ويب إلى تشغيل البرنامج المحلي على هذا الكمبيوتر.",
-  ],
   qrAlt: ["Scan this WhatsApp Web QR code with your phone", "امسح رمز QR بهاتفك لربط واتساب ويب"],
-  setup: [
-    "On your Mac, open the WhatsApp Sender folder on your desktop. Double-click Start.command and keep Terminal open.",
-    "على جهاز ماك، افتح مجلد WhatsApp Sender على سطح المكتب وانقر مرتين على Start.command واترك نافذة الطرفية مفتوحة.",
-  ],
-  localAccess: [
-    "Allow local network access in this browser or open the app on your computer.",
-    "اسمح للمتصفح بالوصول إلى الشبكة المحلية أو افتح التطبيق على الكمبيوتر.",
-  ],
-  localApp: ["Open local app", "فتح التطبيق المحلي"],
-  guideLink: ["Setup instructions", "تعليمات التشغيل"],
-  linkNote: [
-    "Only scan a code on your own computer. This unofficial helper gets access to your account. WhatsApp may restrict automated use.",
-    "امسح الرمز على جهازك فقط. يحصل هذا البرنامج غير الرسمي على صلاحية الوصول إلى حسابك. قد يقيّد واتساب الإرسال الآلي.",
-  ],
   continue: ["Continue", "متابعة"],
   retry: ["Try again", "إعادة المحاولة"],
   disconnect: ["Disconnect this device", "فصل هذا الجهاز"],
@@ -169,10 +248,6 @@ export const messages = {
   unknown: ["Status unavailable", "الحالة غير متاحة"],
   how: ["How to send", "طريقة الإرسال"],
   testPhone: ["Test with your phone", "جرّب الإرسال لنفسك"],
-  phoneHelp: [
-    "Start the desktop helper. Choose Link WhatsApp, then scan the QR from Linked devices on your phone. Check your number and message, then type the six digits shown here. Never share a QR or WhatsApp login code.",
-    "شغّل البرنامج المحلي واختر ربط واتساب. امسح الرمز من الأجهزة المرتبطة على هاتفك. راجع رقمك ورسالتك وأدخل الأرقام الستة المعروضة هنا. لا تشارك رمز QR أو رمز تسجيل الدخول مع أحد.",
-  ],
   excelHelp: [
     "Use one visible .xlsx sheet with only Name and Phone, or الاسم and رقم الهاتف. Format phones as text and include the country code. Syrian 09 numbers also work. We skip hidden and invalid rows and keep the first valid row per number.",
     "استخدم ورقة إكسل واحدة ظاهرة بصيغة ‎.xlsx بعمودين فقط، الاسم ورقم الهاتف أو Name وPhone. اختر تنسيق النص للأرقام وأضف رمز البلد. تُقبل الأرقام السورية التي تبدأ بـ 09 أيضاً. نستبعد الصفوف المخفية وغير الصالحة ونعتمد أول صف صالح لكل رقم.",
@@ -182,14 +257,6 @@ export const messages = {
     "اكتب الرسالة هنا واستخدم {{الاسم}} لإدراج اسم المستلم. يمكنك اختيار مرفق واحد لكل مستلم. جرّب المحاكاة قبل الإرسال الفعلي، وأرسل فقط لمن وافق على استلام الرسائل. نتحقق من وجود الرقم على واتساب قبل الإرسال مباشرة.",
   ],
   privacy: ["Keep your session private", "حافظ على خصوصية حسابك"],
-  sessionHelp: [
-    "Each user opens a separate tab and scans their own QR. Click your linked number to disconnect. Stop cancels pending messages. Check WhatsApp before retrying a failed send.",
-    "يفتح كل مستخدم علامة تبويب مستقلة ويمسح رمزه الخاص. اضغط على رقمك المرتبط لفصل جهازك. يوقف زر الإيقاف الرسائل المعلّقة. تحقق من واتساب قبل إعادة المحاولة.",
-  ],
-  paceHelp: [
-    "Everyone on this helper shares a 10-second minimum delay. WhatsApp can still restrict automated messaging.",
-    "يفصل البرنامج المحلي 10 ثوانٍ على الأقل بين الرسائل لجميع مستخدميه. قد يقيّد واتساب حسابك مع ذلك بسبب الإرسال الآلي.",
-  ],
   columns: [
     "Use only two columns, Name and Phone or الاسم and رقم الهاتف. Remove any extra columns.",
     "استخدم عمودين فقط، الاسم ورقم الهاتف أو Name وPhone. احذف أي أعمدة إضافية.",
@@ -286,10 +353,6 @@ export const messages = {
   ],
   pairError: ["Pairing failed. Scan a new QR code.", "تعذّر الربط. امسح رمز QR جديداً."],
   disconnected: ["WhatsApp disconnected. Link your phone again.", "انقطع اتصال واتساب. أعد ربط هاتفك."],
-  startError: [
-    "Could not start WhatsApp Web. Check Chrome and your internet connection.",
-    "تعذّر تشغيل واتساب ويب. تحقق من متصفح Chrome واتصال الإنترنت.",
-  ],
   checkTimeout: [
     "WhatsApp timed out while checking the recipient.",
     "انتهت مهلة التحقق من المستلم على واتساب.",
@@ -297,10 +360,6 @@ export const messages = {
   sendTimeout: [
     "Send timed out. Check your chat before retrying.",
     "انتهت مهلة الإرسال. تحقق من المحادثة قبل إعادة المحاولة.",
-  ],
-  unreachable: [
-    "Cannot reach the desktop helper. Check that it is running and that the browser allows local network access.",
-    "تعذّر الاتصال بالبرنامج المحلي. تحقق من تشغيله ومن سماح المتصفح بالوصول إلى الشبكة المحلية.",
   ],
   unsupported: ["Open the app from a supported browser tab.", "افتح التطبيق في علامة تبويب مدعومة."],
   requestSize: [
@@ -310,10 +369,6 @@ export const messages = {
   requestError: [
     "Could not process the request. Check your sheet and files.",
     "تعذّرت معالجة الطلب. تحقق من ورقة العمل والمرفقات.",
-  ],
-  updateHelper: [
-    "Restart the updated desktop helper and refresh this page.",
-    "أعد تشغيل البرنامج المحلي المحدّث ثم حدّث هذه الصفحة.",
   ],
   sessionLimit: [
     "Eight sessions are open. Disconnect an unused session to link another account.",
