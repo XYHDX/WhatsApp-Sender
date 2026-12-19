@@ -7,6 +7,7 @@
     <link rel="icon" href="/mark.svg" />
     <link rel="preload" href="/dm.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/style.css" />
+    <script src="/phones.js"></script>
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -35,30 +36,42 @@
       </symbol>
     </svg>
     <header class="bar frame">
-      <div class="brand"><img src="/mark.svg" alt="" />WhatsApp Sender</div>
-      <nav aria-label="Message type">
+      <div class="brand">
+        <img src="/mark.svg" alt="" /><span data-i18n="brand">WhatsApp Sender</span>
+      </div>
+      <nav data-label="messageType" aria-label="Message type">
         <button id="self" aria-pressed="true">
-          <svg><use href="#user" /></svg>To myself
+          <svg><use href="#user" /></svg><span data-i18n="self">To myself</span>
         </button>
         <button id="batch" aria-pressed="false">
-          <svg><use href="#table" /></svg>Excel batch
+          <svg><use href="#table" /></svg><span data-i18n="batch">Excel batch</span>
         </button>
       </nav>
       <div class="tools">
-        <button id="guideButton">Help</button>
-        <button id="account"><i></i><span id="state">Not linked</span></button>
+        <button id="language" lang="ar" data-i18n="language">العربية</button
+        ><button id="guideButton" data-i18n="help">Help</button>
+        <button id="account"><i></i><span id="state" dir="auto">Not linked</span></button>
       </div>
     </header>
     <main class="frame">
       <div id="alert" role="alert" hidden></div>
       <div id="compose">
         <section class="editor">
-          <h1>Message yourself</h1>
-          <p>Send a test to your own WhatsApp chat.</p>
+          <h1 data-i18n="ownTitle">Message yourself</h1>
+          <p data-i18n="ownIntro">Send a test to your own WhatsApp chat.</p>
           <fieldset id="ownControls">
-            <div class="spread"><label for="ownText">Message</label><small id="length"></small></div>
-            <textarea id="ownText" rows="4" maxlength="4096" placeholder="Write a message…" dir="auto">
-Hello! This is my first test message.</textarea>
+            <div class="spread">
+              <label for="ownText" data-i18n="message">Message</label
+              ><small id="length" dir="ltr"></small>
+            </div>
+            <textarea
+              id="ownText"
+              rows="4"
+              maxlength="4096"
+              data-placeholder="write"
+              placeholder="Write a message…"
+              dir="auto"
+            ></textarea>
             <input
               id="ownFile"
               hidden
@@ -66,7 +79,7 @@ Hello! This is my first test message.</textarea>
               accept=".png,.jpg,.jpeg,.pdf,.txt,.docx,.xlsx,.pptx"
             />
             <button id="attachSelf" class="fileButton">
-              <svg><use href="#plus" /></svg>Attach a file or photo
+              <svg><use href="#plus" /></svg><span data-i18n="attach">Attach a file or photo</span>
             </button>
             <div id="ownFiles"></div>
           </fieldset>
@@ -77,10 +90,12 @@ Hello! This is my first test message.</textarea>
             <small id="ownHint">Scan a QR code, then review before sending.</small>
           </div>
         </section>
-        <section class="art" aria-label="Message preview">
-          <div class="previewTitle"><span>Chat preview</span><span id="recipient">You</span></div>
+        <section class="art" data-label="chat" aria-label="Message preview">
+          <div class="previewTitle">
+            <span data-i18n="chat">Chat preview</span><span id="recipient" dir="auto">You</span>
+          </div>
           <div class="bubble">
-            <img id="bubblePic" alt="Attachment preview" hidden />
+            <img id="bubblePic" data-alt="picPreview" alt="Attachment preview" hidden />
             <strong id="bubbleFile" hidden></strong>
             <div id="bubbleText" dir="auto"></div>
             <small id="previewTime"></small>
@@ -137,21 +152,40 @@ Hello! This is my first test message.</textarea>
       </div>
       <section id="excel" hidden>
         <div class="spread title">
-          <h1>Excel batch</h1>
-          <a href="/contacts.xlsx" download>Download example sheet</a>
+          <h1 data-i18n="batch">Excel batch</h1>
+          <a href="/contacts.xlsx" id="download" download data-i18n="download">Download example sheet</a>
         </div>
         <div class="grid">
           <fieldset id="inputs">
-            <label for="sheet">Workbook</label>
+            <div class="spread">
+              <label for="sheet" data-i18n="workbook">Contacts</label
+              ><button id="example" class="text" data-i18n="example">Reload example</button>
+            </div>
             <input id="sheet" type="file" hidden accept=".xlsx" />
             <button id="sheetBtn" class="well">
-              <svg><use href="#table" /></svg><span id="sheetName">Choose an Excel file</span
-              ><small>Replace</small>
+              <svg><use href="#table" /></svg><span id="sheetName" dir="auto"></span
+              ><small data-i18n="replace">Choose file</small>
             </button>
+            <small class="instructions" data-i18n="instructions"
+              >Two columns only, Name and Phone. Include the country code or use a Syrian mobile number
+              starting with 09.</small
+            >
             <div class="spread">
-              <b>Attachments</b
+              <label for="message" data-i18n="caption">Message or caption</label>
+              <button id="insert" class="text" data-i18n="personalize">Insert {{name}}</button>
+            </div>
+            <textarea
+              id="message"
+              dir="auto"
+              rows="3"
+              maxlength="4096"
+              data-placeholder="typeExample"
+              placeholder="Hi {{name}}, …"
+            ></textarea>
+            <div class="spread">
+              <b data-i18n="files">Attachments</b
               ><button id="fileBtn" class="text">
-                <svg><use href="#plus" /></svg>Add files
+                <svg><use href="#plus" /></svg><span data-i18n="addFiles">Add files</span>
               </button>
             </div>
             <input
@@ -162,45 +196,34 @@ Hello! This is my first test message.</textarea>
               accept=".jpg,.jpeg,.png,.pdf,.txt,.docx,.xlsx,.pptx"
             />
             <div id="fileList"></div>
-            <details>
-              <summary>Defaults for blank cells</summary>
-              <label for="message">Message or caption</label
-              ><textarea
-                id="message"
-                dir="auto"
-                rows="3"
-                maxlength="4096"
-                placeholder="Hi {{name}}, …"
-              ></textarea>
-              <label for="defaultFile">Attachment</label
-              ><select id="defaultFile">
-                <option value="">None</option>
-              </select>
-            </details>
-            <button id="example" class="text">Reload example</button>
+            <div id="fileOptions" hidden>
+              <label for="defaultFile" data-i18n="defaultFile">Attachment for everyone</label
+              ><select id="defaultFile"></select>
+            </div>
           </fieldset>
           <section class="queue">
             <div class="spread">
               <div class="toggle">
-                <button id="test" aria-pressed="true">Simulation</button
-                ><button id="live" aria-pressed="false">Live</button>
+                <button id="test" aria-pressed="true" data-i18n="test">Simulation</button
+                ><button id="live" aria-pressed="false" data-i18n="live">Live</button>
               </div>
-              <span id="summary"></span>
+              <span aria-live="polite" id="summary"></span>
             </div>
+            <div id="validation" role="status" hidden></div>
             <div class="list">
               <table>
                 <thead>
                   <tr>
-                    <th>Recipient</th>
-                    <th>Message</th>
-                    <th>Status</th>
+                    <th data-i18n="recipient">Recipient</th>
+                    <th data-i18n="message">Message</th>
+                    <th data-i18n="status">Status</th>
                   </tr>
                 </thead>
                 <tbody id="rows"></tbody>
               </table>
             </div>
             <div id="batchActions" class="spread">
-              <small>10 seconds between messages</small>
+              <small data-i18n="pace">At least 10 seconds between sends</small>
               <button id="review" class="primary">Review simulation</button>
             </div>
           </section>
@@ -209,41 +232,48 @@ Hello! This is my first test message.</textarea>
       <div id="result" class="spread" hidden>
         <div role="status"><strong id="runTitle"></strong><small id="runDetail"></small></div>
         <div class="actions">
-          <button id="stop" class="stop">Stop batch</button>
-          <button id="report">Save report</button><button class="primary" id="again">Done</button>
+          <button id="stop" class="stop" data-i18n="stop">Stop batch</button>
+          <button id="report" data-i18n="report">Save report</button
+          ><button class="primary" id="again" data-i18n="again">Done</button>
         </div>
       </div>
     </main>
     <dialog id="linkDialog">
-      <button data-close class="close" aria-label="Close">
+      <button data-close class="close" data-label="close" aria-label="Close">
         <svg><use href="#cross" /></svg>
       </button>
       <h2 id="linkTitle">Link WhatsApp</h2>
       <p id="linkHelp"></p>
-      <img id="qrCode" hidden alt="Scan this WhatsApp Web QR code with your phone" />
+      <img id="qrCode" hidden data-alt="qrAlt" alt="Scan this WhatsApp Web QR code with your phone" />
       <div id="setup" hidden>
-        <p>
-          On your Mac, open <strong>WhatsApp Sender</strong> on the Desktop and double-click
-          <strong>Start.command</strong>. Keep Terminal open.
+        <p data-i18n="setup">
+          On your Mac, open the WhatsApp Sender folder on your desktop. Double-click Start.command and
+          keep Terminal open.
         </p>
-        <p>
-          Return here and allow local network access, or use
-          <a href="http://127.0.0.1:8765/" target="_blank" rel="noreferrer">the local app</a>.
+        <p data-i18n="localAccess">
+          Allow local network access in this browser or open the app on your computer.
         </p>
-        <a href="https://github.com/XYHDX/WhatsApp-Sender#readme" rel="noreferrer" target="_blank"
+        <a href="http://127.0.0.1:8765/" target="_blank" rel="noreferrer" data-i18n="localApp"
+          >Open local app</a
+        >
+        <a
+          href="https://github.com/XYHDX/WhatsApp-Sender#readme"
+          target="_blank"
+          rel="noreferrer"
+          data-i18n="guideLink"
           >Setup instructions</a
         >
       </div>
-      <small id="linkNote"
-        >Only scan a code on your own computer. Linking gives this unofficial helper access to your
-        account. WhatsApp may restrict automated use.</small
+      <small id="linkNote" data-i18n="linkNote"
+        >Only scan a code on your own computer. This unofficial helper gets access to your account.
+        WhatsApp may restrict automated use.</small
       >
       <button id="linkAction" class="primary"></button>
       <button id="unlink" hidden>Disconnect this device</button>
     </dialog>
     <dialog id="verify">
-      <form id="confirm" autocomplete="off">
-        <button type="button" data-close class="close" aria-label="Close">
+      <form id="confirm" novalidate autocomplete="off">
+        <button type="button" data-close class="close" data-label="close" aria-label="Close">
           <svg><use href="#cross" /></svg>
         </button>
         <h2 id="verifyTitle">Verify message</h2>
@@ -252,13 +282,17 @@ Hello! This is my first test message.</textarea>
         <label class="check"
           ><input id="verified" type="checkbox" required /><span id="attestation"></span
         ></label>
-        <label for="code">Type <strong id="digits"></strong> to confirm</label>
+        <label for="code"
+          ><span data-i18n="enterCode">Type this code to confirm</span>
+          <strong id="digits" dir="ltr"></strong
+        ></label>
         <input
           id="code"
           required
           maxlength="6"
           inputmode="numeric"
-          pattern="[0-9]{6}"
+          dir="ltr"
+          data-placeholder="six"
           placeholder="Six digits"
           autocomplete="off"
         />
@@ -267,37 +301,47 @@ Hello! This is my first test message.</textarea>
       </form>
     </dialog>
     <dialog id="guide">
-      <button class="close" data-close aria-label="Close">
+      <button class="close" data-close data-label="close" aria-label="Close">
         <svg><use href="#cross" /></svg>
       </button>
-      <h2>How to send</h2>
-      <h3>Test with your phone</h3>
-      <p>
-        Start the
-        <a href="https://github.com/XYHDX/WhatsApp-Sender#readme" target="_blank" rel="noreferrer"
-          >desktop helper</a
-        >. Click Link WhatsApp and scan with WhatsApp under Linked devices. Check the number, review the
-        message and type the code shown in the app. Never share your QR or a WhatsApp login code.
+      <h2 data-i18n="how">How to send</h2>
+      <h3 data-i18n="testPhone">Test with your phone</h3>
+      <p data-i18n="phoneHelp">
+        Start the desktop helper. Choose Link WhatsApp, then scan the QR from Linked devices on your
+        phone. Check your number and message, then type the six digits shown here. Never share a QR or
+        WhatsApp login code.
       </p>
-      <h3>Send from Excel</h3>
-      <p>
-        Try the simulation first. Use the first worksheet, with Phone including country code and Opt in
-        set to Yes. Put the text in Message and a filename in Attachment. Insert any column with double
-        braces, such as {{name}}. Select the matching files here.
+      <a
+        class="guideLink"
+        href="https://github.com/XYHDX/WhatsApp-Sender#readme"
+        target="_blank"
+        rel="noreferrer"
+        data-i18n="guideLink"
+        >Setup instructions</a
+      >
+      <h3 data-i18n="batch">Excel batch</h3>
+      <p data-i18n="excelHelp">
+        Use one visible .xlsx sheet with only Name and Phone, or الاسم and رقم الهاتف. Format phones as
+        text and include the country code. Syrian 09 numbers also work. We skip hidden and invalid rows
+        and keep the first valid row per number.
       </p>
-      <p>
-        Only send to people who agreed to receive these messages. Hidden rows and duplicates are skipped.
-        A No entry excludes that number. Stop cancels pending messages. Check WhatsApp before retrying
-        failures.
+      <p data-i18n="messageHelp">
+        Type the message here. Use {{name}} to insert each name. Choose up to one file per recipient.
+        Simulate first, then choose Live only for people who agreed. Each number is checked on WhatsApp
+        just before sending.
       </p>
-      <h3>Keep your session private</h3>
-      <p>
-        Keep the helper running. Click the linked number to disconnect, or remove the device from your
-        phone. WhatsApp can restrict unofficial automation even with a delay.
+      <h3 data-i18n="privacy">Keep your session private</h3>
+      <p data-i18n="sessionHelp">
+        Each user opens a separate tab and scans their own QR. Click your linked number to disconnect.
+        Stop cancels pending messages. Check WhatsApp before retrying a failed send.
+      </p>
+      <p data-i18n="paceHelp">
+        Everyone on this helper shares a 10-second minimum delay. WhatsApp can still restrict automated
+        messaging.
       </p>
     </dialog>
     <dialog id="viewer">
-      <button class="close" data-close aria-label="Close">
+      <button class="close" data-close data-label="close" aria-label="Close">
         <svg><use href="#cross" /></svg>
       </button>
       <h2 id="fileTitle"></h2>

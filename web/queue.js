@@ -1,13 +1,56 @@
-import { Problem, plan } from "./plan.js";
+import { Problem, digits, plan } from "./plan.js";
 export const SPACING = 10000;
 const now = () => performance.now();
 const code = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
 
-export class Queue {
-  constructor(link = null, clock = now) {
-    this.link = link;
+// A single FIFO for all live sessions on a helper. No new slot while a
+// previous send is in flight. Even an ambiguous failure uses its cooldown.
+export class Dispatcher {
+  constructor(clock = now, initialDelay = 0) {
     this.clock = clock;
-    this.next = 0;
+    this.next = clock() + initialDelay;
+    this.tail = Promise.resolve();
+    this.accounts = new Set();
+  }
+  get wait() {
+    return Math.max(0, this.next - this.clock());
+  }
+  schedule(action, signal) {
+    let cancel;
+    const cancelled = new Promise((resolve) => {
+      cancel = () => resolve();
+    });
+    signal.addEventListener("abort", cancel, { once: true });
+    const job = this.tail.then(async () => {
+      while (!signal.aborted && this.wait > 0) {
+        let timer;
+        await Promise.race([
+          cancelled,
+          new Promise((resolve) => {
+            timer = setTimeout(resolve, Math.ceil(this.wait));
+          }),
+        ]);
+        clearTimeout(timer);
+      }
+      if (signal.aborted) return;
+      // A stop can interrupt a wait but must never detach an active send.
+      signal.removeEventListener("abort", cancel);
+      try {
+        await action();
+      } finally {
+        this.next = this.clock() + SPACING;
+      }
+    });
+    this.tail = job.catch(() => {});
+    return Promise.race([job, cancelled]);
+  }
+}
+
+export class Queue {
+  constructor(link = null, dispatcher = new Dispatcher()) {
+    this.link = link;
+    this.dispatcher = dispatcher;
+    this.clock = dispatcher.clock;
   }
   get running() {
     return this.batch?.state === "Running";
@@ -16,11 +59,18 @@ export class Queue {
     if (!this.running && this.clock() >= this.expires) this.batch = this.files = null;
   }
   preview(input, files) {
-    if (this.running) throw new Problem("Stop the active batch first.");
-    if (input.mode !== "test" && this.link?.state !== "ready")
-      throw new Problem("Link your phone before sending.");
-    const rows = plan(input, files, this.link?.phone);
-    this.batch = { id: crypto.randomUUID(), mode: input.mode, code: code(), state: "Preview", rows };
+    if (this.running) throw new Problem("activeBatch");
+    if (input.mode !== "test" && this.link?.state !== "ready") throw new Problem("linkFirst");
+    const { rows, omitted } = plan(input, files, this.link?.phone);
+    if (!rows.length) throw new Problem("noneEligible");
+    this.batch = {
+      id: crypto.randomUUID(),
+      mode: input.mode,
+      code: code(),
+      state: "Preview",
+      rows,
+      omitted,
+    };
     this.files = files;
     this.linkId = this.link?.id;
     this.expires = this.clock() + 900000;
@@ -30,79 +80,84 @@ export class Queue {
     return {
       ...this.batch,
       rows: this.batch.rows.map((r) => ({ ...r })),
-      wait: Math.max(0, this.next - this.clock()),
+      wait: this.dispatcher.wait,
     };
   }
   check(id) {
     this.expire();
-    if (!this.batch || id !== this.batch.id)
-      throw new Problem("This preview has changed or expired. Review it again.");
+    if (!this.batch || id !== this.batch.id) throw new Problem("expired");
   }
   confirm({ id, mode, code, verified }) {
     this.check(id);
     const b = this.batch;
-    if (b.state !== "Preview" || mode !== b.mode)
-      throw new Problem("Already confirmed or replaced. Prepare a new preview.");
-    if (verified !== true || b.code !== code)
-      throw new Problem("Check the six digits and tick the confirmation box.");
+    if (b.state !== "Preview" || mode !== b.mode) throw new Problem("usedCode");
+    if (verified !== true || typeof code !== "string" || b.code !== digits(code))
+      throw new Problem("checkCode");
     if (mode !== "test" && (this.link?.state !== "ready" || this.link.id !== this.linkId))
-      throw new Problem("The linked account changed. Review again.");
-    const rows = b.rows.filter((r) => r.status === "Ready");
-    if (!rows.length) throw new Problem("No eligible recipients.");
+      throw new Problem("accountChanged");
+    const account = mode === "test" ? null : this.link.phone;
+    if (account && this.dispatcher.accounts.has(account)) throw new Problem("busyAccount");
+    if (account) this.dispatcher.accounts.add(account);
     delete b.code;
     b.state = "Running";
     b.stopping = false;
-    this.task = this.run(rows);
+    this.controller = new AbortController();
+    this.task = this.run(b, account);
     return this.snapshot();
   }
   status(id, cancel = false) {
     this.check(id);
     if (cancel && this.running) {
       this.batch.stopping = true;
-      this.wake?.();
+      this.controller.abort();
     }
     return this.snapshot();
   }
-  async run(rows) {
-    const b = this.batch;
+  async run(b, account) {
+    const targets = new Set();
     let current;
     try {
-      for (const row of rows) {
+      for (const row of b.rows) {
         if (b.stopping) break;
         current = row;
-        const live = b.mode !== "test";
-        const target = live ? await this.link.resolve(row, this.linkId) : null;
-        while (!b.stopping && this.next > this.clock()) {
-          row.status = "Waiting";
-          await new Promise((resolve) => {
-            const t = setTimeout(resolve, Math.max(1, this.next - this.clock()));
-            this.wake = () => {
-              clearTimeout(t);
-              resolve();
-            };
-          });
-          this.wake = null;
-        }
-        if (b.stopping) break;
-        row.started = new Date().toISOString();
-        this.next = this.clock() + SPACING;
-        if (live) {
-          row.status = "Sending";
-          row.messageId = await this.link.send(row, target, this.files.get(row.attachment), this.linkId);
-          row.status = "Sent";
-        } else row.status = "Simulated";
+        row.status = "Waiting";
+        await this.dispatcher.schedule(async () => {
+          if (b.mode !== "test") {
+            row.status = "Checking";
+            const target = await this.link.resolve(row, this.linkId);
+            if (b.stopping) return;
+            if (!target || targets.has(target)) {
+              row.status = "Skipped";
+              row.reason = target ? "sameChat" : "unregistered";
+              return;
+            }
+            targets.add(target);
+            row.started = new Date().toISOString();
+            row.status = "Sending";
+            row.messageId = await this.link.send(
+              row,
+              target,
+              this.files.get(row.attachment),
+              this.linkId,
+            );
+            row.status = "Sent";
+          } else {
+            row.started = new Date().toISOString();
+            row.status = "Simulated";
+          }
+        }, this.controller.signal);
       }
-      b.state =
-        b.stopping && rows.some((r) => ["Ready", "Waiting"].includes(r.status)) ? "Stopped" : "Complete";
+      b.state = b.stopping && b.rows.some(unfinished) ? "Stopped" : "Complete";
     } catch (error) {
       current.status = "Failed";
-      current.reason =
-        error instanceof Problem ? error.message : "Send unconfirmed. Check WhatsApp before retrying.";
+      current.reason = error instanceof Problem ? error.message : "unconfirmed";
       b.state = "Failed";
     } finally {
-      for (const r of rows) if (["Ready", "Waiting"].includes(r.status)) r.status = "Stopped";
+      if (account) this.dispatcher.accounts.delete(account);
+      for (const r of b.rows) if (unfinished(r)) r.status = "Stopped";
       this.expires = this.clock() + 3600000;
       this.files = null;
     }
   }
 }
+const unfinished = (r) => ["Ready", "Waiting", "Checking"].includes(r.status);

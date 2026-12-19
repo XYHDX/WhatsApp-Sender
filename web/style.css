@@ -1,4 +1,10 @@
 @font-face {
+  font-family: NotoArabic;
+  src: url(/arabic.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
   font-family: DM;
   src: url(/dm.woff2) format("woff2");
   font-weight: 100 1000;
@@ -25,6 +31,7 @@ body {
   color: var(--ink);
   font:
     15px/1.5 DM,
+    NotoArabic,
     Arial,
     sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -105,7 +112,7 @@ h2 {
   font-weight: 750;
   letter-spacing: -0.05em;
   line-height: 1.18;
-  margin-right: 34px;
+  margin-inline-end: 34px;
   overflow-wrap: anywhere;
 }
 h3 {
@@ -161,7 +168,7 @@ nav [aria-pressed="true"],
   color: white !important;
 }
 .tools {
-  gap: 25px;
+  gap: 20px;
   font-size: 14px;
 }
 #account {
@@ -329,7 +336,7 @@ input:not([type="checkbox"]):focus {
 }
 .bubble small {
   display: block;
-  text-align: right;
+  text-align: end;
   margin-top: 5px;
   font-size: 11px;
 }
@@ -365,21 +372,116 @@ input:not([type="checkbox"]):focus {
   min-width: 0;
   gap: 12px;
   font-size: 14px;
-  text-align: left;
+  text-align: start;
 }
 .well {
-  margin-bottom: 25px;
+  margin-bottom: 8px;
 }
+.instructions {
+  display: block;
+  margin-bottom: 22px;
+}
+.well small {
+  flex-shrink: 0;
+}
+#insert {
+  font-size: 13px;
+}
+#message {
+  margin-bottom: 21px;
+}
+#fileOptions {
+  margin-top: 16px;
+}
+#fileList > small {
+  display: block;
+  margin-top: 6px;
+}
+#validation {
+  background: #fff0d7;
+  color: #724612;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 15px 0;
+  max-height: 120px;
+  overflow: auto;
+}
+select.fileChoice {
+  display: block;
+  background: var(--wash);
+  padding: 6px 9px;
+  font-size: 13px;
+  max-width: 200px;
+  margin: 8px 0 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+#recap .recapItem + .recapItem {
+  margin-top: 14px;
+}
+#recap .phone {
+  font-weight: 650;
+}
+#code {
+  text-align: center;
+}
+#code::placeholder {
+  letter-spacing: normal;
+}
+#setup a,
+.guideLink {
+  margin-inline-end: 15px;
+  font-size: 14px;
+}
+#language {
+  color: var(--green);
+}
+[dir="rtl"] .phone {
+  text-align: right;
+}
+[dir="rtl"] .bubble {
+  border-radius: 3px 17px 17px;
+}
+html[dir="rtl"] body {
+  line-height: 1.7;
+}
+html[dir="rtl"] :is(h1, h2, .brand, .editor > p, .primary, .stop) {
+  letter-spacing: normal;
+}
+html[dir="rtl"] h1 {
+  line-height: 1.35;
+  font-size: clamp(30px, 3.5vw, 46px);
+}
+html[dir="rtl"] h2 {
+  line-height: 1.45;
+}
+html[dir="rtl"] .brand {
+  font-size: 20px;
+}
+html[dir="rtl"] textarea {
+  line-height: 1.8;
+}
+html[dir="rtl"] th:first-child {
+  border-radius: 0 9px 9px 0;
+}
+html[dir="rtl"] th:last-child {
+  border-radius: 9px 0 0 9px;
+}
+html[dir="rtl"] .fileChoice {
+  font-size: 13px;
+}
+
 .well span,
 .file button,
 .tag {
   overflow-wrap: anywhere;
   min-width: 0;
-  text-align: left;
+  text-align: start;
 }
 .well small,
 .file .remove {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .file .remove {
   color: var(--muted);
@@ -394,16 +496,6 @@ input:not([type="checkbox"]):focus {
 }
 .file {
   padding: 10px 12px;
-}
-details {
-  margin: 21px 0;
-}
-summary {
-  font-weight: 660;
-  font-size: 14px;
-}
-details label {
-  margin-top: 15px;
 }
 .queue {
   min-width: 0;
@@ -422,7 +514,7 @@ details label {
 }
 table {
   width: 100%;
-  text-align: left;
+  text-align: start;
   border-spacing: 0;
   font-size: 14px;
   table-layout: fixed;
@@ -432,7 +524,7 @@ th {
   font-weight: 640;
   color: var(--muted);
   padding: 12px;
-  text-align: left;
+  text-align: start;
   background: var(--wash);
   position: sticky;
   top: 0;
@@ -443,7 +535,7 @@ th:first-child {
 }
 th:last-child {
   width: 105px;
-  text-align: right;
+  text-align: end;
   border-radius: 0 9px 9px 0;
 }
 td {
@@ -459,7 +551,7 @@ td small {
   font-variant-numeric: tabular-nums;
 }
 td:last-child {
-  text-align: right;
+  text-align: end;
   font-weight: 650;
   color: var(--green);
 }
@@ -525,7 +617,7 @@ dialog::backdrop {
 }
 .close {
   position: absolute;
-  right: 23px;
+  inset-inline-end: 23px;
   top: 24px;
   background: #edf0e9;
   width: 32px;
@@ -638,7 +730,7 @@ dialog p {
     padding: 13px 7px;
   }
 }
-@media (max-width: 820px) {
+@media (max-width: 925px) {
   .frame {
     width: 90%;
   }
@@ -742,7 +834,7 @@ dialog p {
     flex-direction: column;
   }
   .list {
-    max-height: unset;
+    max-height: 58vh;
   }
   table,
   tbody,
@@ -762,7 +854,7 @@ dialog p {
     padding: 0;
   }
   td:first-child {
-    padding-right: 90px;
+    padding-inline-end: 90px;
   }
   td:nth-child(2) {
     margin-top: 10px;
@@ -770,7 +862,7 @@ dialog p {
   td:last-child {
     position: absolute;
     top: 14px;
-    right: 14px;
+    inset-inline-end: 14px;
   }
   #review {
     width: 100%;
@@ -781,4 +873,71 @@ dialog p {
   h2 {
     font-size: 25px;
   }
+}
+
+@media (max-width: 570px) {
+  .tools {
+    font-size: 13px;
+  }
+  nav button {
+    padding-inline: 7px;
+  }
+  html[dir="rtl"] .brand {
+    font-size: 16px;
+  }
+  html[dir="rtl"] nav button {
+    font-size: 13px;
+  }
+  .spread.title {
+    gap: 9px;
+  }
+  #result {
+    position: sticky;
+    bottom: 8px;
+    z-index: 2;
+  }
+}
+@media (max-width: 440px) {
+  .brand span {
+    display: none;
+  }
+  .tools {
+    gap: 15px;
+  }
+  .brand img {
+    width: 34px;
+  }
+  .title h1 {
+    font-size: 30px;
+  }
+  .bar {
+    gap: 9px;
+  }
+}
+@media (max-width: 360px) {
+  .tools {
+    gap: 8px;
+  }
+  nav button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .spread:has(#insert) {
+    flex-wrap: wrap;
+  }
+}
+
+td b[dir="auto"] {
+  text-align: match-parent;
+}
+html[dir="rtl"] td b {
+  text-align: right;
+}
+html[dir="ltr"] td b {
+  text-align: left;
+}
+.fileChoice:has(option[value=""]:not(:checked)) {
+  background: #e1ebdf;
+  color: #255942;
+  font-weight: 620;
 }

@@ -27,8 +27,7 @@ function createClient() {
     "/usr/bin/chromium-browser",
     (process.env.PROGRAMFILES || "C:\\Program Files") + "\\Google\\Chrome\\Application\\chrome.exe",
   ].find((path) => path && existsSync(path));
-  if (!executablePath)
-    throw new Problem("Install Google Chrome or set CHROME_PATH before starting the helper.");
+  if (!executablePath) throw new Problem("needChrome");
   return new WA.Client({
     authStrategy: new WA.NoAuth(),
     webVersionCache: { type: "none" },
@@ -67,6 +66,7 @@ export class Link {
     return { state: this.state, phone: this.phone, qr: this.qr, error: this.error };
   }
   async disconnect() {
+    clearTimeout(this.openTimer);
     const client = this.client;
     const logout = ["ready", "sync"].includes(this.state);
     this.client = this.phone = this.qr = this.id = this.error = null;
@@ -83,27 +83,36 @@ export class Link {
     const fail = (detail) => {
       if (this.client !== client) return;
       this.client = this.phone = this.qr = this.id = null;
+      clearTimeout(this.openTimer);
       this.error = detail;
       this.state = "error";
       void close(client, false);
     };
+    // WhatsApp Web can hang during its initial navigation. Release the
+    // temporary browser and let the user retry without affecting other tabs.
+    this.openTimer = setTimeout(() => fail("startError"), 120000);
+    this.openTimer.unref();
     client.on("qr", async (code) => {
       if (this.client !== client || !["opening", "scan"].includes(this.state)) return;
       const version = ++revision;
       try {
         const qr = await QRCode.toDataURL(code, { width: 320, margin: 4, errorCorrectionLevel: "M" });
         if (this.client === client && revision === version) {
+          clearTimeout(this.openTimer);
           this.qr = qr;
           this.state = "scan";
         }
       } catch {
-        fail("QR generation failed. Try linking again.");
+        fail("qrError");
       }
     });
     client.on("authenticated", () => {
       if (this.client !== client) return;
       revision++;
       this.qr = null;
+      clearTimeout(this.openTimer);
+      this.openTimer = setTimeout(() => fail("pairError"), 120000);
+      this.openTimer.unref();
       this.state = "sync";
     });
     client.on("ready", async () => {
@@ -121,40 +130,31 @@ export class Link {
         }
       }
       if (this.client !== client) return;
-      if (!wid?._serialized || !/^[1-9][0-9]{6,14}$/.test(phone))
-        return fail(
-          "Could not identify your own number. Unlink this device on your phone and try again.",
-        );
+      if (!wid?._serialized || !/^[1-9][0-9]{6,14}$/.test(phone)) return fail("identityError");
+      clearTimeout(this.openTimer);
       this.phone = phone;
       this.state = "ready";
     });
-    client.on("auth_failure", () => fail("Pairing failed. Try scanning a fresh code."));
-    client.on("disconnected", () => fail("WhatsApp Web disconnected. Link your phone again."));
+    client.on("auth_failure", () => fail("pairError"));
+    client.on("disconnected", () => fail("disconnected"));
     client
       .initialize()
       .then(() => {
         if (this.client !== client) void close(client, false);
       })
-      .catch(() => fail("WhatsApp Web could not start. Check Chrome and your internet connection."));
+      .catch(() => fail("startError"));
   }
   async resolve(row, linkId) {
     const current = this.client;
-    if (this.state !== "ready" || this.id !== linkId)
-      throw new Problem("The linked account changed. Review again.");
+    if (this.state !== "ready" || this.id !== linkId) throw new Problem("accountChanged");
     const dest =
       row.phone === this.phone
         ? current.info.wid
-        : await bounded(
-            current.getNumberId(row.phone),
-            30000,
-            "WhatsApp timed out while checking the recipient.",
-          );
-    if (!dest?._serialized) throw new Problem("This number could not be found on WhatsApp.");
-    return dest._serialized;
+        : await bounded(current.getNumberId(row.phone), 30000, "checkTimeout");
+    return dest?._serialized || null;
   }
   async send(row, destination, file, linkId) {
-    if (this.state !== "ready" || this.id !== linkId)
-      throw new Problem("WhatsApp disconnected. Check your phone.");
+    if (this.state !== "ready" || this.id !== linkId) throw new Problem("disconnected");
     const options = { sendSeen: false, linkPreview: false, waitUntilMsgSent: true };
     let content = row.message;
     if (file) {
@@ -165,9 +165,9 @@ export class Link {
     const result = await bounded(
       this.client.sendMessage(destination, content, options),
       90000,
-      "Send timed out. Check the chat before retrying.",
+      "sendTimeout",
     );
-    if (!result?.id?._serialized) throw new Problem("Send unconfirmed. Check the chat before retrying.");
+    if (!result?.id?._serialized) throw new Problem("unconfirmed");
     return result.id._serialized;
   }
 }

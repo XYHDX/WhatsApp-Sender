@@ -5,13 +5,15 @@
   "scripts": {
     "build": "node build.js",
     "start": "node build.js && node companion/server.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node build.js && node --test tests/*.test.js"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.0",
-    "fflate": "^0.8.2"
+    "@fontsource-variable/noto-sans-arabic": "5.3.1",
+    "fflate": "^0.8.2",
+    "libphonenumber-js": "1.13.19"
   }
 }

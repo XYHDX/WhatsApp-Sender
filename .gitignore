@@ -7,6 +7,7 @@ __pycache__/
 *.ndjson
 *.xlsx
 !examples/contacts.xlsx
+!examples/contacts-ar.xlsx
 *.xls
 *.csv
 *.json
