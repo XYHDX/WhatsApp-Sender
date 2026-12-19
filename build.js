@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 mkdirSync("dist", { recursive: true });
@@ -42,6 +43,7 @@ for (const path of [
   "cloud/runtime/package.json",
   "cloud/runtime/package-lock.json",
 ]) {
+  if (path.endsWith(".js")) execFileSync(process.execPath, ["--check", path]);
   worker[path.replace("cloud/runtime/", "")] = readFileSync(path, "utf8");
 }
 writeFileSync("cloud/payload.json", JSON.stringify(worker));
