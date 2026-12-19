@@ -31,7 +31,15 @@ function createClient() {
   return new WA.Client({
     authStrategy: new WA.NoAuth(),
     webVersionCache: { type: "none" },
-    puppeteer: { executablePath, headless: true, handleSIGINT: false, handleSIGTERM: false },
+    puppeteer: {
+      executablePath,
+      headless: true,
+      handleSIGINT: false,
+      handleSIGTERM: false,
+      ...(process.env.SENDER_CLOUD === "1"
+        ? { headless: "shell", args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"] }
+        : {}),
+    },
     qrMaxRetries: 6,
     authTimeoutMs: 90000,
   });

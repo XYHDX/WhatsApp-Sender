@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 mkdirSync("dist", { recursive: true });
 for (const name of [
@@ -28,3 +28,20 @@ const phones = "node_modules/libphonenumber-js/";
 copyFileSync(phones + "bundle/libphonenumber-max.js", "dist/phones.js");
 copyFileSync(phones + "LICENSE", "dist/phones-license.txt");
 copyFileSync(phones + "LICENSE.Apache", "dist/phones-apache.txt");
+
+// Package only the server sources needed by the cloud worker, outside dist.
+const worker = {};
+for (const path of [
+  "web/queue.js",
+  "web/plan.js",
+  "companion/whatsapp.js",
+  "companion/sessions.js",
+  "cloud/worker.js",
+  "cloud/accounts.js",
+  "cloud/launch.js",
+  "cloud/runtime/package.json",
+  "cloud/runtime/package-lock.json",
+]) {
+  worker[path.replace("cloud/runtime/", "")] = readFileSync(path, "utf8");
+}
+writeFileSync("cloud/payload.json", JSON.stringify(worker));

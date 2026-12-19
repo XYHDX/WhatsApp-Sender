@@ -3,8 +3,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { Link } from "./whatsapp.js";
-import { Problem, checkFile } from "../web/plan.js";
-import { Dispatcher, Queue, SPACING } from "../web/queue.js";
+import { Problem } from "../web/plan.js";
+import { createSessions, validTab } from "./sessions.js";
 
 const HOST = "127.0.0.1",
   PORT = 8765;
@@ -22,42 +22,12 @@ const mime = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
-function readFiles(entries = []) {
-  if (!Array.isArray(entries) || entries.length > 50) throw new Problem("fileLimit");
-  const files = new Map();
-  let bytes = 0;
-  for (const { name, data } of entries) {
-    if (typeof name !== "string" || typeof data !== "string" || files.has(name))
-      throw new Problem("fileNames");
-    const buf = Buffer.from(data, "base64");
-    bytes += buf.length;
-    if (bytes > 25000000) throw new Problem("fileLimit");
-    const mime = checkFile(name, buf.length, buf);
-    files.set(name, { mime, name, data: buf.toString("base64") });
-  }
-  return files;
-}
-
-export function createServer(
-  createLink = () => new Link(),
-  dispatcher = new Dispatcher(undefined, SPACING),
-) {
-  // A new process waits a full interval before its first live send, even
-  // when a user restarts the helper immediately after a previous attempt.
-  const sessions = new Map();
+export function createServer(createLink = () => new Link(), dispatcher) {
+  const sessions = createSessions(createLink, dispatcher);
   const assets = new Map(
     readdirSync(publicRoot).map((name) => ["/" + name, readFileSync(publicRoot + name)]),
   );
   const origins = new Set([LOCAL, PRODUCTION]);
-  async function release(key) {
-    const session = sessions.get(key);
-    if (!session) return;
-    sessions.delete(key);
-    const { link, queue } = session;
-    if (queue.running) queue.status(queue.batch.id, true);
-    await link.disconnect();
-    queue.files = queue.batch = null;
-  }
   const server = http.createServer(async (req, res) => {
     const reply = (status, body) => {
       res.writeHead(status, { "Content-Type": "application/json" });
@@ -87,11 +57,7 @@ export function createServer(
       return res.end();
     }
     const key = req.headers["x-sender-session"];
-    if (
-      req.method !== "POST" ||
-      req.headers["content-type"] !== "application/json" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key || "")
-    )
+    if (req.method !== "POST" || req.headers["content-type"] !== "application/json" || !validTab(key))
       return reply(403, { error: "unsupported" });
     try {
       const limit = path === "/preview" ? 41500000 : 4096;
@@ -101,35 +67,7 @@ export function createServer(
       for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString());
       if (body.version !== 2) throw new Problem("updateHelper");
-      const sessionKey = origin + "#" + key;
-      if (path === "/link" && !sessions.has(sessionKey)) {
-        if (sessions.size >= 8) throw new Problem("sessionLimit");
-        const link = createLink();
-        sessions.set(sessionKey, { link, queue: new Queue(link, dispatcher) });
-      }
-      const session = sessions.get(sessionKey);
-      if (!session) throw new Problem("linkFirst");
-      session.lastSeen = Date.now();
-      const { link, queue } = session;
-      if (path === "/link") {
-        if (queue.running && link.state !== "ready") throw new Problem("activeBatch");
-        link.connect();
-        return reply(200, link.info());
-      }
-      if (path === "/connection") return reply(200, link.info());
-      if (path === "/unlink") {
-        if (queue.running) throw new Problem("activeBatch");
-        await release(sessionKey);
-        return reply(200, { state: "offline" });
-      }
-      if (path === "/preview") {
-        if (!["live", "self"].includes(body.mode)) throw new Problem("mode");
-        return reply(200, queue.preview(body, readFiles(body.files)));
-      }
-      if (path === "/confirm") return reply(200, queue.confirm(body));
-      if (path === "/status" || path === "/stop")
-        return reply(200, queue.status(body.id, path === "/stop"));
-      return reply(404, { error: "unsupported" });
+      return reply(200, await sessions.handle(origin, key, path.slice(1), body));
     } catch (e) {
       return reply(400, {
         error: e instanceof Problem ? e.message : "requestError",
@@ -137,16 +75,8 @@ export function createServer(
       });
     }
   });
-  const timer = setInterval(() => {
-    for (const [key, { link, queue, lastSeen }] of sessions) {
-      queue.expire();
-      const ttl = link.state === "ready" ? 15 * 60 * 1000 : 180000;
-      if (!queue.running && Date.now() - lastSeen > ttl) void release(key);
-    }
-  }, 30000);
-  timer.unref();
-  server.once("close", () => clearInterval(timer));
-  server.release = () => Promise.all([...sessions.keys()].map(release));
+  server.once("close", () => void sessions.close());
+  server.release = sessions.close;
   return server;
 }
 
