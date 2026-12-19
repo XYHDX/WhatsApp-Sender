@@ -125,6 +125,9 @@ export function createSessions(
     );
   return {
     handle,
+    get idle() {
+      return sessions.size === 0;
+    },
     drop,
     close: () => {
       clearInterval(timer);

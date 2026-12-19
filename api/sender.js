@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Drive, Sandbox } from "@vercel/sandbox";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -54,11 +55,26 @@ async function connectWorker() {
     // A Drive permits only one writable mount. All users on the deployment
     // therefore share one running queue and one rate limiter.
     const drive = await Drive.getOrCreate({ name: "whatsapp-sender-accounts", region: "iad1" });
+    const bundle = readFileSync(process.cwd() + "/cloud/payload.json", "utf8");
+    const release = createHash("sha256").update(bundle).digest("hex");
     const existing = drive.currentSandboxName;
     stage = "sandbox";
     if (existing) {
       const box = await Sandbox.get({ name: existing });
-      return await waitForServer(box);
+      const running = await waitForServer(box);
+      const info = await fetch(running.url + "/worker-info", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-sender-bridge": running.key },
+        body: '{"version":2}',
+        redirect: "error",
+        signal: AbortSignal.timeout(12000),
+      });
+      const version = await info.json();
+      // Keep active sessions on their original version until they finish.
+      // The initial backend-only bootstrap predates the worker-info route.
+      const bootstrap = info.status === 401 && version.error === "loginNeeded";
+      if (!bootstrap && (version.release === release || version.idle !== true)) return running;
+      await box.stop();
     }
     try {
       created = await Sandbox.create({
@@ -78,7 +94,7 @@ async function connectWorker() {
       return await waitForServer(await Sandbox.get({ name: current.currentSandboxName }));
     }
     stage = "bundle";
-    const sources = JSON.parse(readFileSync(process.cwd() + "/cloud/payload.json", "utf8"));
+    const sources = JSON.parse(bundle);
     await created.writeFiles(
       Object.entries(sources).map(([path, content]) => ({ path, content: Buffer.from(content) })),
     );
@@ -93,7 +109,10 @@ async function connectWorker() {
     await created.runCommand({
       cmd: "node",
       args: ["cloud/launch.js"],
-      env: { SENDER_DEADLINE: String(created.createdAt.getTime() + lifetime - 12000) },
+      env: {
+        SENDER_RELEASE: release,
+        SENDER_DEADLINE: String(created.createdAt.getTime() + lifetime - 12000),
+      },
       detached: true,
     });
     return await waitForServer(created);

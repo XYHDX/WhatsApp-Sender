@@ -64,6 +64,22 @@ async function close(client, logout) {
   await client.destroy().catch(() => {});
 }
 
+// Return a fixed diagnostic code only. Browser exceptions can include private content.
+export function startupCode(error) {
+  const text = String(error?.message || error);
+  const network = text.match(/net::(ERR_[A-Z_]+)/)?.[1];
+  if (network) return network;
+  if (/loading shared libraries/.test(text)) return "library";
+  if (/sandbox|zygote/i.test(text)) return "browserPermissions";
+  if (/spawn.*ENOENT|executable.*not found/i.test(text)) return "executable";
+  if (/launch|browser process/i.test(text)) return "browserLaunch";
+  if (/auth timeout|timed out|timeout/i.test(text)) return "timeout";
+  if (/protocol|target closed|session closed/i.test(text)) return "browserClosed";
+  if (/require|module|not a function/i.test(text)) return "module";
+  if (/EACCES|EPERM/.test(text)) return "permissions";
+  return "initialization";
+}
+
 export class Link {
   constructor(create = createClient) {
     this.create = create;
@@ -71,7 +87,7 @@ export class Link {
   }
 
   info() {
-    return { state: this.state, phone: this.phone, qr: this.qr, error: this.error };
+    return { state: this.state, phone: this.phone, qr: this.qr, error: this.error, reason: this.reason };
   }
   async disconnect() {
     clearTimeout(this.openTimer);
@@ -85,7 +101,7 @@ export class Link {
     if (this.client) return;
     const client = (this.client = this.create());
     this.id = randomUUID();
-    this.error = this.qr = null;
+    this.error = this.qr = this.reason = null;
     this.state = "opening";
     let revision = 0;
     const fail = (detail) => {
@@ -150,7 +166,12 @@ export class Link {
       .then(() => {
         if (this.client !== client) void close(client, false);
       })
-      .catch(() => fail("startError"));
+      .catch((error) => {
+        if (this.client === client) {
+          this.reason = startupCode(error);
+          fail("startError");
+        }
+      });
   }
   async resolve(row, linkId) {
     const current = this.client;

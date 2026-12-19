@@ -24,6 +24,8 @@ export function createWorker({ accounts, secret, createLink, deadline, dispatche
     )
       return reply(403, { error: "unsupported" });
     const action = req.url.slice(1);
+    if (action === "worker-info")
+      return reply(200, { idle: sessions.idle, release: process.env.SENDER_RELEASE });
     try {
       const limit = action === "chunk" || action === "preview" ? 3800000 : 4096;
       let bytes = 0;
