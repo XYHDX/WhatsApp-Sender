@@ -103,6 +103,19 @@ async function connectWorker() {
       sudo: true,
     });
     if (permissions.exitCode !== 0) throw new Setup(stage);
+    // Use the image's own NSS and SQLite libraries, including NSS modules
+    // that Chromium loads only when it first navigates to an HTTPS page.
+    stage = "browser-libraries";
+    const libraries = await created.runCommand({
+      cmd: "sh",
+      args: [
+        "-ec",
+        "dpkg -s libnss3 >/dev/null 2>&1 || (apt-get -qq update && apt-get -qq install -y --no-install-recommends libnss3 libexpat1)",
+      ],
+      env: { DEBIAN_FRONTEND: "noninteractive" },
+      sudo: true,
+    });
+    if (libraries.exitCode !== 0) throw new Setup(stage);
     stage = "launch";
     await created.runCommand({
       cmd: "node",

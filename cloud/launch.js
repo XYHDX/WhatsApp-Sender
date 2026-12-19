@@ -24,9 +24,8 @@ try {
   }
   symlinkSync(cache + "/node_modules", "node_modules", "dir");
   step = "browser";
-  const { default: chromium, inflate, setupLambdaEnvironment } = await import("@sparticuz/chromium");
-  setupLambdaEnvironment("/tmp/al2023/lib");
-  await inflate("node_modules/@sparticuz/chromium/bin/al2023.tar.br");
+  const { default: chromium } = await import("@sparticuz/chromium");
+  process.env.FONTCONFIG_PATH = "/tmp/fonts";
   process.env.CHROME_PATH = await chromium.executablePath();
   process.env.SENDER_CLOUD = "1";
   // Verify the binary and its shared libraries before accepting logins.
