@@ -1,30 +1,27 @@
 # WhatsApp Sender · مرسل واتساب
 
-[Open WhatsApp Sender](https://whatsapp-sender-eight-sand.vercel.app/) and choose **العربية** or **English**. You can check contacts, preview messages, and simulate a batch in the browser. Start the desktop helper on your own computer to link WhatsApp Web with a QR code. No Meta access token is required.
+[Open WhatsApp Sender](https://whatsapp-sender-eight-sand.vercel.app/) to try the app in English or Arabic. Everything runs through the site. All you need is a browser and, for live sending, a phone with WhatsApp. You can try the simulation without an account.
 
 [English Excel example](examples/contacts.xlsx) · [نموذج إكسل بالعربية](examples/contacts-ar.xlsx)
 
-![Arabic contact preview with three fictional recipients](docs/preview.png)
-
-Arabic text uses [Qomra Arabic](https://iwantype.com/product/qomra/) when installed on the device. Other devices use the bundled Noto Sans Arabic. English and phone numbers use DM Sans.
+![Arabic preview of a simulated three-person batch](docs/preview.png)
 
 ## البدء باللغة العربية
 
-تستخدم الواجهة العربية خط «قمرة» عند تثبيته على الجهاز، وإلا تستخدم خط Noto Sans Arabic.
+1. افتح [التطبيق](https://whatsapp-sender-eight-sand.vercel.app/) واختر **العربية**. يمكنك تجربة **إرسال من إكسل** ثم **محاكاة** دون تسجيل الدخول. لن ترسل المحاكاة أي رسالة.
+2. اختر **تسجيل الدخول** ثم **إنشاء حساب جديد**. احفظ اسم المستخدم وكلمة المرور في مكان آمن. لا يتوفر استرداد كلمة المرور عبر البريد الإلكتروني.
+3. اختر **إلى نفسي** ثم **ربط واتساب**. افتح واتساب على هاتفك واختر **الأجهزة المرتبطة** ثم **ربط جهاز**. امسح الرمز الذي طلبته بنفسك. يتيح الربط للخدمة الوصول إلى محادثاتك من متصفح مؤقت على الخادم.
+4. راجع رقمك والرسالة والمرفق. حدّد خانة التأكيد وأدخل الأرقام الستة الظاهرة في التطبيق ثم اختر **إرسال إلى نفسي**. لا تشارك رمز دخول واتساب مع أحد.
+5. استخدم ورقة إكسل واحدة ظاهرة بعمودين فقط، **الاسم** و**رقم الهاتف**. اكتب الأرقام كنص مع رمز البلد أو استخدم رقم جوال سورياً يبدأ بـ 09. يعرض التطبيق أول صف صالح لكل رقم ويبيّن أرقام الصفوف المستبعدة. اكتب رسالتك في التطبيق وأدرج `{{الاسم}}` لتخصيصها. يمكنك اختيار صورة أو ملف لكل مستلم.
+6. أرسل فقط لمن وافق على تلقي الرسائل. ينتظر التطبيق 10 ثوانٍ على الأقل بعد كل محاولة إرسال لجميع المستخدمين. لا يضمن هذا التأخير تجنّب حظر الحساب. راقب الوقت المتبقي للجلسة وافصل الجهاز بعد الانتهاء. تحتاج الجلسة الجديدة إلى مسح رمز جديد.
 
-1. افتح [التطبيق](https://whatsapp-sender-eight-sand.vercel.app/) واضغط على **العربية**. لتجربة آمنة اختر **إرسال من إكسل** ثم **محاكاة**. راجع المثال وأدخل رمز التأكيد الظاهر في التطبيق. لن ترسل المحاكاة أي رسالة.
-2. استخدم ملف إكسل بورقة واحدة ظاهرة وعمودين فقط، **الاسم** و**رقم الهاتف**. اختر تنسيق النص للأرقام وأدخل رمز البلد. يدعم التطبيق أرقام الجوال السورية التي تبدأ بـ 09 والأرقام العربية والغربية. يتحقق من الأرقام ويحتفظ بأول صف صالح لكل رقم ويعرض أرقام الصفوف المستبعدة.
-3. اكتب الرسالة في التطبيق. أدرج `{{الاسم}}` لتخصيصها. أضف صورة أو ملفاً واختر المرفق للجميع أو لكل مستلم على حدة.
-4. للإرسال الفعلي على ماك، شغّل **Start.command** واترك نافذة الطرفية مفتوحة. اختر **ربط واتساب** وامسح الرمز من **الأجهزة المرتبطة ← ربط جهاز** على هاتفك. جرّب **إلى نفسي** أولاً. تحقق من الرقم والرسالة قبل التأكيد.
-5. يستخدم كل شخص علامة تبويب مستقلة ورمزه الخاص. ينتظر البرنامج المحلي 10 ثوانٍ على الأقل بعد كل محاولة إرسال لجميع المستخدمين على الجهاز. لا يضمن هذا التأخير تجنّب حظر الحساب. أرسل فقط لمن وافق على تلقي رسائلك. افصل الجهاز بعد الانتهاء.
+## Try a message to yourself
 
-## Test with your own phone
-
-1. On macOS, double-click **Start.command** in the project folder and keep Terminal open. The first launch installs dependencies. Use [Node.js 22.12 or later](https://nodejs.org/) and [Google Chrome](https://www.google.com/chrome/). After an update, restart the helper and refresh the page.
-2. Use [the local app](http://127.0.0.1:8765/) or the [Vercel site](https://whatsapp-sender-eight-sand.vercel.app/) on the same computer. If the browser asks about local network access, allowing it lets the Vercel page reach the helper.
-3. Choose **To myself**, type a message and optionally attach a photo or file. Choose **Link WhatsApp**. On your phone open WhatsApp, then **Linked devices → Link a device**. Scan the QR displayed on your own computer. Never share a QR or WhatsApp login code.
-4. Choose **Review message**, check the number and content, tick the box and type the six digits displayed in the app. Choose **Send to myself**. The helper gets the destination from the linked account. The six digits confirm this preview only.
-5. Check your WhatsApp chat. When you finish, click your number and **Disconnect this device**. Check Linked devices on your phone and remove any session you no longer need. Close the helper with Ctrl+C when everyone has finished.
+1. Choose **Sign in → Create an account**. Pick a username with 3–40 characters and a unique password with 12–128 characters. Keep them safe. There is no email recovery.
+2. Select **To myself**. Enter a message and optionally attach a file or image. Click **Link WhatsApp**. The first sign-in can take a couple of minutes while the hosted browser starts.
+3. On your phone, open WhatsApp and select **Linked devices → Link a device**. Scan only a QR code you requested yourself. This gives the hosted browser access to your WhatsApp chats while linked. Never share your QR code or a WhatsApp login code.
+4. Choose **Review message**, check the linked number and content, tick the box and type the six digits displayed in the app. This confirms the current preview. Choose **Send to myself** when ready. The app gets the destination from the linked phone.
+5. Check your chat. Click your number and choose **Disconnect this device**. Check Linked devices on your phone and remove any unwanted session. Select your username to sign out or delete your Sender account.
 
 This [unofficial WhatsApp Web integration](https://wwebjs.dev/guide/) may stop working if WhatsApp changes its web client. WhatsApp can restrict automated messaging regardless of timing. Follow the [WhatsApp Messaging Guidelines](https://www.whatsapp.com/legal/messaging-guidelines). Only contact people who agreed to receive the message and remove anyone who opted out.
 
@@ -40,34 +37,35 @@ Use a single visible `.xlsx` worksheet with exactly two column headers in either
 | Phone | رقم الهاتف | Store as text with country code. Use +, 00 or country-code digits. Syrian 09 mobile numbers are also accepted. |
 
 - Use plain values. Additional data columns, additional sheets, formulas and error cells are rejected. Limit each workbook to 500 contacts and 5 MB. Formatting phone cells as text preserves leading zeroes and the + sign.
-- The app checks numbering rules, converts Arabic and Persian digits, removes common separators and normalizes phone numbers to international format. The first valid, visible row for each number wins regardless of the name or file. Rejected rows are identified by row number. The helper repeats the checks before confirmation.
+- The app checks numbering rules, converts Arabic and Persian digits, removes common separators and normalizes phone numbers to international format. The first valid, visible row for each number wins regardless of the name or file. Rejected rows are identified by row number. The server repeats the checks before confirmation.
 - Write the message in the app. Insert `{{name}}` or `{{الاسم}}` to personalize it. You can attach one file to each message, set a default for everyone and override it per recipient. Adding one file selects it for everyone. Review the selections before sending.
 - Use JPEG, PNG, PDF, TXT, DOCX, XLSX or PPTX. The limits are 50 selected files totaling 25 MB, 5 MB per image, 4,096 characters for text or 1,024 for captions.
-- Choose **Live** after checking the simulation. Review the final recipients, confirm their permission, and enter the six digits in English or Arabic. The helper looks up each number on WhatsApp immediately before sending. It skips missing numbers and a second number that resolves to the same chat. Phone validation cannot establish the owner or consent.
+- Choose **Live** after checking the simulation. Review the final recipients, confirm their permission, and enter the six digits in English or Arabic. The server looks up each number on WhatsApp immediately before sending. It skips missing numbers and a second number that resolves to the same chat. Phone validation cannot establish the owner or consent.
 
-## Multiple users and sending limits
+## Sessions, timing and safety
 
-Each user opens a separate tab and links their own phone. A helper supports up to eight sessions, each with its own temporary Chrome profile, QR code, preview, files and report. One linked number can have one active batch at a time. Each profile consumes local memory. Use separate computer accounts for people who should not have access to each other's open browser tabs.
+- Each person signs into their own Sender account from their own browser profile. Tabs in one browser profile share the same app login. Each tab gets its own QR, temporary WhatsApp browser, attachments and batch. The service accepts up to eight simultaneous WhatsApp sessions, subject to available memory. Only one batch can run for any one linked number.
+- Live sends, including self-tests, share a single queue. The queue waits **at least 10 seconds after each attempt finishes**, even after an error. New workers also wait 10 seconds before their first send. Simulations use a separate local timer. Duplicate filtering applies within a batch. A separately confirmed batch can contact the same recipient again.
+- The app shows the remaining time on the shared worker. A worker runs for up to **44 minutes**. An existing worker can have less time left when you join. The app checks the time needed by your batch and other queued messages at review and confirmation. Slow connections and service interruptions can still cut a batch short. Use smaller batches, save your report and link again when needed.
+- **Stop batch** cancels pending messages. An in-flight message may complete. Closing a tab does not stop a live batch. Failures halt that batch without automatic retries. Check WhatsApp before resending. **Save report** downloads a private JSON file with skipped row numbers, statuses, times, recipient numbers and message IDs. A message ID confirms submission. Check WhatsApp for delivery.
 
-The helper serializes live attempts from **all** its users, including self-tests. It waits at least **10 seconds after an attempt finishes**, including failures, before starting the next one. It also waits through the first 10 seconds after startup. Separate computers have independent limits. Deduplication applies per batch. Confirming a new batch can contact the same person again.
+## Storage and privacy
 
-**Stop batch** cancels pending messages. An in-flight message may complete. Closing the tab does not stop a live batch. Failures halt the affected batch without automatic retries. Check WhatsApp before resending. **Save report** downloads a private JSON file with skipped row numbers, statuses, times, recipient numbers and message IDs. Sent means the web client returned a message ID. Check the chat for delivery.
+The workbook is parsed in the browser. Simulations stay there. For a live **review**, the app sends contact rows, message content and selected files to the hosted service. It rechecks eligibility before confirmation. Files, previews, QR codes and batch reports use temporary storage. WhatsApp Web runs in a temporary Chrome profile. Only link your phone if you trust the service operator.
 
-## Run from a terminal
+The app stores usernames, salted scrypt password hashes and expiring session digests in SQLite on a dedicated [Vercel Drive](https://vercel.com/docs/sandbox/concepts/drives) named `whatsapp-sender-accounts`. The drive also holds the pinned dependency cache. Account login expires after 12 hours. A new worker needs another QR scan. **Delete account** requires the password and confirmation, removes the Sender account and revokes its logins. Your WhatsApp account and messages already sent are unaffected.
 
-From the project root on macOS, Windows or Linux, use Node.js 22.12 or later.
+## Deployment and development
+
+- The personal production deployment serves `dist` and the same-origin function `api/sender.js`. Set the exact trusted production origin there if moving the app. The function uses the Vercel project's own identity to open the drive and start a [Vercel Sandbox](https://vercel.com/docs/sandbox/pricing) in `iad1`. A single writable mount keeps the queue shared across function instances. Monitor Vercel usage and quotas.
+- The worker uses Node.js 24 and installs its pinned dependencies on first startup. The build packages only the required worker sources outside the public directory. Keep real contact sheets, reports, passwords, QR codes and session data out of Git.
+- Arabic text uses [Qomra Arabic](https://iwantype.com/product/qomra/) where available and bundled Noto Sans Arabic elsewhere. Latin text and phone numbers use DM Sans.
+- For development, use Node.js 24 and run the following from the repository root. Tests use simulated senders and include a real 10-second timing check.
 
 ```sh
 npm ci --ignore-scripts
 npm --prefix companion ci --omit=optional --ignore-scripts
 npm test
-npm start
 ```
 
-Open [the local app](http://127.0.0.1:8765/). If Chrome is installed elsewhere, set `CHROME_PATH` to its executable. The test suite uses mock senders and includes a real 10-second timing check.
-
-## Deployment and privacy
-
-Vercel runs `npm run build` and serves only `dist`. The browser reads the workbook locally. The helper listens on loopback and keeps sessions and queues in memory. It accepts only the local app and the production origin in `companion/server.js`. Each session is bound to the browser origin and a random tab key. Unattended, idle links expire after approximately 15 minutes and unpaired links after 3 minutes. Running batches stay active. Restarting the helper requires a new QR scan.
-
-The site does not post contacts, messages, attachments or QR codes to Vercel. Sending shares the intended content with WhatsApp. Keep real workbooks and reports outside the repository. Never publish credentials or expose port 8765 over a public tunnel. For your own deployment, set the exact trusted HTTPS origin in the helper.
+The optional `npm start` development server uses local Chrome and accepts only its loopback origin. Keep it private. The production app works independently of it.
