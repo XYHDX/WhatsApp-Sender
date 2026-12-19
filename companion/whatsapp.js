@@ -18,6 +18,50 @@ async function bounded(action, ms, detail) {
   }
 }
 
+class BrowserAuth extends WA.NoAuth {
+  async afterBrowserInitialized() {
+    const browser = this.client.pupBrowser;
+    const child = browser.process();
+    const events = (this.client.health = new Set());
+    this.client.pupPage.once("error", () => events.add("pageError"));
+    browser.once("disconnected", () => events.add("disconnected"));
+    child?.once("exit", (code, signal) => events.add("exit-" + (signal || code)));
+    child?.stderr?.on("data", (buffer) => {
+      const msg = buffer.toString();
+      for (const code of [
+        "FATAL",
+        "SIGSEGV",
+        "SIGILL",
+        "SIGTRAP",
+        "signal 11",
+        "Check failed",
+        "fontconfig",
+        "zygote",
+        "gpu_process",
+        "ssl_client",
+        "nss_util",
+        "Permission denied",
+        "loading shared libraries",
+        "out of memory",
+        "Failed to move to new namespace",
+        "unsupported",
+        "Received signal",
+        "crashpad",
+        "cannot open",
+        "not found",
+        "failed to start",
+        "thread_create",
+        "symbol lookup",
+        "bus error",
+      ]) {
+        if (msg.toLowerCase().includes(code.toLowerCase())) events.add(code);
+      }
+      const fatal = msg.match(/FATAL:[^\]\n]*?([\w-]+\.cc)[:(](\d+)/);
+      if (fatal) events.add(fatal[1] + ":" + fatal[2]);
+    });
+  }
+}
+
 function createClient() {
   const executablePath = [
     process.env.CHROME_PATH,
@@ -29,7 +73,7 @@ function createClient() {
   ].find((path) => path && existsSync(path));
   if (!executablePath) throw new Problem("needChrome");
   return new WA.Client({
-    authStrategy: new WA.NoAuth(),
+    authStrategy: new BrowserAuth(),
     webVersionCache: { type: "none" },
     puppeteer: {
       executablePath,
@@ -37,7 +81,19 @@ function createClient() {
       handleSIGINT: false,
       handleSIGTERM: false,
       ...(process.env.SENDER_CLOUD === "1"
-        ? { headless: "shell", args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"] }
+        ? {
+            headless: "shell",
+            args: [
+              "--no-sandbox",
+              "--no-zygote",
+              "--disable-dev-shm-usage",
+              "--in-process-gpu",
+              "--disable-gpu",
+              "--disable-webgl",
+              "--disable-software-rasterizer",
+              "--disable-features=AudioServiceOutOfProcess",
+            ],
+          }
         : {}),
     },
     qrMaxRetries: 6,
@@ -79,29 +135,6 @@ export function startupCode(error) {
   if (/EACCES|EPERM/.test(text)) return "permissions";
   return "initialization";
 }
-// Pre-pairing diagnostics exclude URLs, paths, digits, and identifiers.
-function browserStage(error, client) {
-  const category = startupCode(error);
-  if (category !== "initialization") return category;
-  const known = new Set(
-    "cannot read properties of undefined null reading failure failed to find process file at method not allowed was is a the matching browser unable use unsupported page launch version expected got executable path display environment response connection socket closed unexpectedly target context destroyed navigation most likely because another changed session request timed out error invalid missing required protocol arguments value for must be set or as with permission denied while waiting from empty channel failed client disconnected no such directory symbol function provider chrome installed does exist library call export not initialized default code could not resolve handle main frame firefox headless mode requested unrecognized signal".split(
-      " ",
-    ),
-  );
-  const words = String(error?.message || error)
-    .toLowerCase()
-    .split(/[^a-z]+/)
-    .filter((w) => known.has(w))
-    .slice(0, 22);
-  const stack = (error?.stack || "")
-    .split("\n")
-    .filter((l) => l.includes("node_modules/"))
-    .slice(0, 3)
-    .map((line) => line.match(/\/([\w-]+\.js:\d+:\d+)/)?.[1])
-    .filter(Boolean);
-  return [client.pupPage ? "navigation" : "launch", ...words, ...stack].join(" ");
-}
-
 export class Link {
   constructor(create = createClient) {
     this.create = create;
@@ -190,7 +223,7 @@ export class Link {
       })
       .catch((error) => {
         if (this.client === client) {
-          this.reason = browserStage(error, client);
+          this.reason = [startupCode(error), ...(client.health || [])].join(" ");
           fail("startError");
         }
       });

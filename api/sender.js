@@ -71,9 +71,7 @@ async function connectWorker() {
       });
       const version = await info.json();
       // Keep active sessions on their original version until they finish.
-      // The initial backend-only bootstrap predates the worker-info route.
-      const bootstrap = info.status === 401 && version.error === "loginNeeded";
-      if (!bootstrap && (version.release === release || version.idle !== true)) return running;
+      if (version.release === release || version.idle !== true) return running;
       await box.stop();
     }
     try {
