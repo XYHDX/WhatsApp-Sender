@@ -79,6 +79,16 @@ export function startupCode(error) {
   if (/EACCES|EPERM/.test(text)) return "permissions";
   return "initialization";
 }
+// Pre-pairing diagnostics exclude URLs, paths, digits, and identifiers.
+function browserStage(error,client) {
+  const category=startupCode(error);
+  if(category!=="initialization")return category;
+  const known=new Set("cannot read properties of undefined null reading failure failed to find process file at method not allowed was is a the matching browser unable use unsupported page launch version expected got executable path display environment response connection socket closed unexpectedly target context destroyed navigation most likely because another changed session request timed out error invalid missing required protocol arguments value for must be set or as with permission denied while waiting from empty channel failed client disconnected no such directory symbol function provider chrome installed does exist library call export not initialized default code could not resolve handle main frame firefox headless mode requested unrecognized signal".split(" "));
+  const words=String(error?.message||error).toLowerCase().split(/[^a-z]+/).filter(w=>known.has(w)).slice(0,22);
+  const stack=(error?.stack||"").split("\n").filter(l=>l.includes("node_modules/")).slice(0,3).map(line=>line.match(/\/([\w-]+\.js:\d+:\d+)/)?.[1]).filter(Boolean);
+  return [client.pupPage?"navigation":"launch", ...words, ...stack].join(" ");
+}
+}
 
 export class Link {
   constructor(create = createClient) {
@@ -168,7 +178,7 @@ export class Link {
       })
       .catch((error) => {
         if (this.client === client) {
-          this.reason = startupCode(error);
+          this.reason = browserStage(error,client);
           fail("startError");
         }
       });
